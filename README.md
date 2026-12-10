@@ -1,7 +1,7 @@
 # SupplyFlow — Multi-Branch Supply & Asset Management System
 
 > **Blueprint source:** `Supply_Management_Plan.docx` (Version 1.0, 10 December 2026)  
-> **Stack:** ASP.NET Core 10 Web API • EF Core 10 • SQL Server 2022 • React 19 + TypeScript + Vite + Tailwind CSS v4 • Docker Compose
+> **Stack:** ASP.NET Core 10 Web API • EF Core 10 • SQL Server 2022 • React 19 + TypeScript + Vite + Tailwind CSS v4 • 
 
 SupplyFlow is an open-source, multi-organization, hierarchical multi-branch supply and reusable asset management platform. It separates **quantity-tracked consumables** (paper, toner, safety gear via an append-only ledger) from **individually tracked reusable assets** (laptops, projectors, scanners via check-out/return loans and barcode/QR lookup), and connects branches to parent units via multi-level supply requests and in-app notifications.
 
