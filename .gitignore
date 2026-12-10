@@ -1,0 +1,26 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+TestResults/
+publish/
+
+# Secrets & local overrides
+.env
+.env.local
+appsettings.*.local.json
+appsettings.Development.local.json
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.eslintcache
+
+# IDE & OS
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store

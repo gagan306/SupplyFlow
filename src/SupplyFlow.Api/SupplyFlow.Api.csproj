@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.*" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BuildingBlocks\SupplyFlow.BuildingBlocks.Infrastructure\SupplyFlow.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Identity\SupplyFlow.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Organization\SupplyFlow.Modules.Organization.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Catalog\SupplyFlow.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Barcode\SupplyFlow.Modules.Barcode.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Stock\SupplyFlow.Modules.Stock.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Assets\SupplyFlow.Modules.Assets.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Loans\SupplyFlow.Modules.Loans.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Requests\SupplyFlow.Modules.Requests.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Notifications\SupplyFlow.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\SupplyFlow.Modules.Audit\SupplyFlow.Modules.Audit.csproj" />
+  </ItemGroup>
+
+</Project>
