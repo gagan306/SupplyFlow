@@ -210,12 +210,19 @@ All schemas and tables defined in Section 5 of `Supply_Management_Plan.docx` are
    - Removed numeric IDs from visible UI by joining read-only lookup endpoints (`/api/v1/catalog/items`, `/api/v1/organizations/locations`, `/api/v1/organizations/units`, `/api/v1/assets`) and gated quick sign-in cards behind `import.meta.env.DEV`.
 
 ### Known Frontend-to-Backend Gaps (Option A — No Backend Changes)
-- **Borrower name lookup for StoreKeeper / UnitManager:** `GET /api/v1/users` requires `Users.Manage` (`OrganizationAdmin`/`PlatformAdmin`), so StoreKeepers and UnitManagers do not have a read-only directory endpoint to resolve `borrowerUserId` to a full name (`Staff` sees `"You"`, others see `"Staff member"` until a scoped user-lookup endpoint is added).
-- **Scanner & Role Home write endpoints pending later iterations:** `Give out item` (`POST /api/v1/loans/checkout`), `Take back item` (`POST /api/v1/loans/return`), `Confirm delivery arrived`, `Add person`, `Add item`, and `Print labels` will show `"Coming soon"` in the redesigned UI (Step 3) until their backend endpoints land.
+- ~~Borrower name lookup for StoreKeeper / UnitManager~~ — closed: `GET /api/v1/users/directory` returns a minimal, organization-scoped staff directory to every signed-in user.
+- ~~Scanner & Role Home write endpoints pending later iterations~~ — closed: `POST /api/v1/loans/checkout`, `POST /api/v1/loans/{id}/return`, stock receive/issue/adjust/transfer, request dispatch/receive, barcode label creation, notification messaging, and full catalog/organization/user CRUD are now implemented and wired into the redesigned UI.
+
+### Latest Update — Full CRUD & UI Refresh
+- **Backend CRUD:** complete create/read/update/delete endpoints (with soft delete, tenant scoping and audit logging) for organizations, units, locations, users and unit roles, catalog items/categories/units/suppliers/external codes, barcode records and label batches, assets and maintenance logs, loans and reservations, supply requests (detail, edit, cancel, delete, decide, escalate, dispatch, receive), stock (receive, issue, adjust, transfer) and notifications/preferences/messages. Stock movements and audit entries stay append-only by design.
+- **Frontend UI:** a shared design toolkit (buttons, fields, modal dialogs, confirm dialogs, notices, tabs, empty states, search) and working CRUD screens for every module, with inline validation feedback, search/filtering, detail panels, and role-gated actions.
+
 
 ---
 
 ### What Is Left To Build In Detail (Next Chunks from `Supply_Management_Plan.docx`)
+
+> **Note:** the latest update above already closes the CRUD/UI gaps listed for iterations 1–6 (user management, catalog, stock operations, assets/loans, request lifecycle, notification messaging). The table below keeps the full roadmap; items still open are mainly real-time SignalR chat, reports/jobs, Excel import/export, and production hardening.
 
 | Planned Iteration | Remaining Features & Implementation Details | Target Modules |
 |---|---|---|
@@ -229,3 +236,9 @@ All schemas and tables defined in Section 5 of `Supply_Management_Plan.docx` are
 | **Iteration 8 (Audit Interceptor, Reports & Jobs)** | EF Core `SaveChangesInterceptor` to automatically capture `OldValues`/`NewValues` JSON diffs on entity changes; `Hangfire` recurring nightly jobs (overdue loans & low-stock alerts); `ClosedXML` Excel import/export for items & opening balances; `QuestPDF` operational reports; Reservations & Maintenance scheduling UI. | `Audit`, `Stock`, `Assets`, `Loans` |
 | **Iteration 9 (Production Hardening)** | Redis caching & SignalR backplane; ASP.NET Core rate limiting; API versioning; OpenTelemetry metrics/tracing; `OutboxMessages` background dispatcher; Testcontainers real SQL Server integration tests for concurrency & cross-tenant IDOR; OWASP Top 10 audit. | `Api`, `Audit`, `tests` |
 | **Iteration 10 (Advanced / Optional)** | Pick 1–2 as needed: (A) Split `Notifications` or `Requests` behind YARP gateway with RabbitMQ/MassTransit; (B) Offline PWA scan queue with conflict sync; (C) Keycloak/OIDC SSO + Kubernetes manifests. | Platform |
+
+---
+
+## License
+
+This project is licensed under the **Apache License 2.0** — see the [LICENSE](LICENSE) file for the full text.

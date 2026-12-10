@@ -1,4 +1,4 @@
-# .NET
+# .NET build output
 bin/
 obj/
 *.user
@@ -7,15 +7,16 @@ obj/
 TestResults/
 publish/
 
-# Secrets & local overrides
+# Local secrets and overrides (never commit)
 .env
 .env.local
 appsettings.json
-!appsettings.example.json
+appsettings.Development.json
 appsettings.*.local.json
 appsettings.Development.local.json
+!appsettings.example.json
 
-# Node / Frontend
+# Node / frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.eslintcache
@@ -27,4 +28,5 @@ frontend/.eslintcache
 *.swp
 .DS_Store
 
-./Supply_Management_plan.docx
+# Project blueprint document (kept locally, not in the source tree)
+Supply_Management_Plan.docx

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   Boxes,
@@ -41,6 +42,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { session, logout, switchUnitContext } = useAuth();
+  const qc = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   if (!session) return null;
@@ -165,7 +167,9 @@ export function AppShell({
                 value={`${session.organizationId ?? ''}:${session.activeOrgUnitId ?? ''}`}
                 onChange={(e) => {
                   const [o, u] = e.target.value.split(':');
-                  void switchUnitContext(o ? Number(o) : null, u ? Number(u) : null);
+                  void switchUnitContext(o ? Number(o) : null, u ? Number(u) : null).then(() =>
+                    qc.invalidateQueries()
+                  );
                 }}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700"
               >

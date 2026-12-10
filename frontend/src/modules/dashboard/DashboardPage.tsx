@@ -211,6 +211,29 @@ export default function DashboardPage() {
         )}
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Request items', path: '/requests', permission: 'Requests.Create' },
+          { label: 'Give out or take back', path: '/loans', permission: 'Loans.ReadSelf' },
+          { label: 'Stock actions', path: '/stock', permission: 'Stock.Read' },
+          { label: 'Scan a label', path: '/barcode', permission: 'Barcode.Read' },
+          { label: 'Add a branch', path: '/organization', permission: 'Org.Manage' },
+          { label: 'Add an item', path: '/catalog', permission: 'Catalog.Manage' },
+        ]
+          .filter((action) => hasPermission(action.permission))
+          .slice(0, 4)
+          .map((action) => (
+            <Link
+              key={action.path}
+              to={action.path}
+              className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-2xs transition hover:border-teal-500 hover:text-teal-700"
+            >
+              {action.label}
+              <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-600" />
+            </Link>
+          ))}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-12">
           <Panel
