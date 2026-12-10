@@ -10,6 +10,8 @@ publish/
 # Secrets & local overrides
 .env
 .env.local
+appsettings.json
+!appsettings.example.json
 appsettings.*.local.json
 appsettings.Development.local.json
 
