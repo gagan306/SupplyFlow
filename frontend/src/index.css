@@ -7,10 +7,17 @@
 }
 
 @layer base {
+  /* Larger base scale: the system is used by inventory staff, not developers, so every
+     rem-based size (text, spacing) grows together without breaking layouts. */
+  html {
+    font-size: 17px;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #f8fafc;
     color: #0f172a;
+    line-height: 1.55;
   }
 
   h1, h2, h3, .font-display {

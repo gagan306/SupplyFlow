@@ -29,8 +29,16 @@ public sealed class StockDbContext(
         {
             entity.ToTable("StockBalances");
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.RowVersion).IsRowVersion();
             entity.Property(x => x.CreatedBy).HasMaxLength(160).IsRequired();
+            if (Database.IsSqlite())
+            {
+                // SQLite has no rowversion column: keep a plain concurrency token for local runs.
+                entity.Property(x => x.RowVersion).IsConcurrencyToken().ValueGeneratedNever();
+            }
+            else
+            {
+                entity.Property(x => x.RowVersion).IsRowVersion();
+            }
             entity.HasIndex(x => new { x.OrganizationId, x.ItemId, x.LocationId }).IsUnique();
             entity.Ignore(x => x.AvailableQty);
         });

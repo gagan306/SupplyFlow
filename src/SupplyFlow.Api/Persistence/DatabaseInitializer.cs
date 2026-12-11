@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SupplyFlow.BuildingBlocks.Domain.Security;
+using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.BuildingBlocks.Infrastructure.Security;
 using SupplyFlow.Modules.Assets.Domain;
 using SupplyFlow.Modules.Assets.Infrastructure;
@@ -35,17 +36,36 @@ public static class DatabaseInitializer
         var tenantCtx = sp.GetRequiredService<MutableTenantContext>();
         tenantCtx.SetSystemMigrationScope(null);
 
-        // Migrate all 10 module DbContexts in dependency-free order
-        await sp.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<OrganizationDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<BarcodeDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<StockDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<AssetDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<LoanDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<RequestDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<NotifyDbContext>().Database.MigrateAsync();
-        await sp.GetRequiredService<AuditDbContext>().Database.MigrateAsync();
+        if (config.UsesSqlite())
+        {
+            // Local development fallback: build the schema from the model. Each module has
+            // its own SQLite file, mirroring the one-schema-per-module design.
+            await sp.GetRequiredService<IdentityDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<OrganizationDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<CatalogDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<BarcodeDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<StockDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<AssetDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<LoanDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<RequestDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<NotifyDbContext>().Database.EnsureCreatedAsync();
+            await sp.GetRequiredService<AuditDbContext>().Database.EnsureCreatedAsync();
+            logger.LogInformation("Using SQLite development database (no SQL Server required).");
+        }
+        else
+        {
+            // Migrate all 10 module DbContexts in dependency-free order
+            await sp.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<OrganizationDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<BarcodeDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<StockDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<AssetDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<LoanDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<RequestDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<NotifyDbContext>().Database.MigrateAsync();
+            await sp.GetRequiredService<AuditDbContext>().Database.MigrateAsync();
+        }
 
         var allowDemo = env.IsDevelopment() ||
             string.Equals(config["SUPPLYFLOW_ALLOW_DEMO_SEED"], "true", StringComparison.OrdinalIgnoreCase);

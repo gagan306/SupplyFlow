@@ -8,15 +8,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  # SQL Server container tests are opt-in (they pull a multi-GB image).
+  SUPPLYFLOW_TESTCONTAINERS: "0"
+
 jobs:
   backend:
     name: .NET build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore SupplyFlow.sln
       - name: Build
@@ -24,9 +36,25 @@ jobs:
       - name: Test
         run: dotnet test SupplyFlow.sln --no-build --configuration Release --logger "console;verbosity=normal"
 
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+        env:
+          JWT_SIGNING_KEY: ci_only_signing_key_at_least_32_characters_long
+      - name: Build API image
+        run: docker build -f deploy/Dockerfiles/Api.Dockerfile -t supplyflow-api:ci .
+      - name: Build frontend image
+        run: docker build -f deploy/Dockerfiles/Frontend.Dockerfile -t supplyflow-frontend:ci frontend
+
   frontend:
     name: Frontend lint, typecheck and build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend

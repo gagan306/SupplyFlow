@@ -12,17 +12,8 @@ public static class ModuleDbContextRegistrationExtensions
         string schemaName)
         where TContext : DbContext
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
-
         services.AddDbContext<TContext>(options =>
-        {
-            options.UseSqlServer(connectionString, sql =>
-            {
-                sql.MigrationsHistoryTable($"__EFMigrationsHistory_{schemaName}", schemaName);
-                sql.MigrationsAssembly(typeof(TContext).Assembly.GetName().Name);
-            });
-        });
+            options.UseSupplyFlowDatabase(configuration, schemaName, typeof(TContext).Assembly));
 
         return services;
     }

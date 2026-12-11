@@ -248,13 +248,13 @@ export default function AuditPage() {
                           <div className="grid gap-2 text-xs sm:grid-cols-2">
                             <div>
                               <div className="font-semibold text-slate-600">Before</div>
-                              <pre className="mt-1 whitespace-pre-wrap break-all rounded-lg bg-white p-2 font-mono text-[11px] text-slate-700 ring-1 ring-slate-200">
+                              <pre className="mt-1 whitespace-pre-wrap break-all rounded-lg bg-white p-2 font-mono text-xs text-slate-700 ring-1 ring-slate-200">
                                 {log.oldValues || 'Nothing recorded'}
                               </pre>
                             </div>
                             <div>
                               <div className="font-semibold text-slate-600">After</div>
-                              <pre className="mt-1 whitespace-pre-wrap break-all rounded-lg bg-white p-2 font-mono text-[11px] text-slate-700 ring-1 ring-slate-200">
+                              <pre className="mt-1 whitespace-pre-wrap break-all rounded-lg bg-white p-2 font-mono text-xs text-slate-700 ring-1 ring-slate-200">
                                 {log.newValues || 'Nothing recorded'}
                               </pre>
                             </div>

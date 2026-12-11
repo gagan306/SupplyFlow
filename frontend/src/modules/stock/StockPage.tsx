@@ -9,6 +9,7 @@ import {
   ErrorBanner,
   Field,
   LoadingState,
+  MetricCard,
   Modal,
   ModuleHeader,
   Notice,
@@ -19,6 +20,7 @@ import {
   TextAreaInput,
   TextInput,
 } from '@/shared/ui/UiPrimitives';
+import { DonutChart } from '@/shared/ui/Charts';
 import {
   enumLabels,
   formatQuantityWithUnit,
@@ -60,6 +62,7 @@ interface CatalogItemLookup {
   name: string;
   sku: string;
   uomId: number;
+  reorderLevel: number;
 }
 
 interface UomLookup {
@@ -250,6 +253,26 @@ export default function StockPage() {
     return uom.name.split('(')[0].trim().toLowerCase();
   }
 
+  const balanceRows = (balancesQuery.data ?? []).map((balance) => {
+    const item = itemMap.get(balance.itemId);
+    const reorderLevel = item?.reorderLevel ?? 0;
+    const status: 'ok' | 'low' | 'out' =
+      balance.availableQty <= 0 ? 'out' : balance.availableQty <= reorderLevel ? 'low' : 'ok';
+    return { ...balance, item, reorderLevel, status };
+  });
+  const inStockCount = balanceRows.filter((row) => row.status === 'ok').length;
+  const lowCount = balanceRows.filter((row) => row.status === 'low').length;
+  const outCount = balanceRows.filter((row) => row.status === 'out').length;
+  const totalOnHand = balanceRows.reduce((sum, row) => sum + row.onHandQty, 0);
+  const totalReserved = balanceRows.reduce((sum, row) => sum + row.reservedQty, 0);
+  const totalAvailable = balanceRows.reduce((sum, row) => sum + row.availableQty, 0);
+
+  const stockStatusMeta = {
+    ok: { label: 'In stock', tone: 'emerald' as const },
+    low: { label: 'Running low', tone: 'amber' as const },
+    out: { label: 'Out of stock', tone: 'rose' as const },
+  };
+
   const itemOptions = (itemsQuery.data ?? []).map((item) => (
     <option key={item.id} value={item.id}>
       {item.name} ({item.sku})
@@ -305,50 +328,102 @@ export default function StockPage() {
       />
 
       {activeTab === 'balances' && (
-        <Panel title={strings.stock.balancesTitle}>
-          {(balancesQuery.data ?? []).length === 0 ? (
-            <EmptyState title={strings.stock.emptyBalances} />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500">
-                    <th className="pb-2 font-semibold">{strings.stock.colItemAndPlace}</th>
-                    <th className="pb-2 text-right font-semibold">{strings.stock.colInStore}</th>
-                    <th className="pb-2 text-right font-semibold">{strings.stock.colSetAside}</th>
-                    <th className="pb-2 text-right font-semibold">{strings.stock.colReady}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(balancesQuery.data ?? []).map((b) => {
-                    const item = itemMap.get(b.itemId);
-                    const locName = locationMap.get(b.locationId) ?? strings.common.unknownStore;
-                    const unitWord = getUnitWord(b.itemId);
-                    return (
-                      <tr key={b.id}>
-                        <td className="py-2.5 text-xs text-slate-700">
-                          <div className="font-semibold text-slate-900">
-                            {item?.name ?? item?.sku ?? strings.common.unknownItem}
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard label="Ready to give out" value={totalAvailable} subtext="Available after set-aside stock" accent="teal" />
+            <MetricCard label="In store" value={totalOnHand} subtext="Everything on the shelves" accent="slate" />
+            <MetricCard label="Set aside" value={totalReserved} subtext="Reserved for requests or loans" accent="amber" />
+            <MetricCard
+              label="Needs attention"
+              value={lowCount + outCount}
+              subtext={`${lowCount} running low • ${outCount} out of stock`}
+              accent={lowCount + outCount > 0 ? 'rose' : 'teal'}
+            />
+          </div>
+
+          {(balancesQuery.data ?? []).length > 0 && (
+            <div className="grid gap-6 lg:grid-cols-3">
+              <Panel title="Stock health" subtitle="How many item groups are in each state.">
+                <DonutChart
+                  segments={[
+                    { label: 'In stock', value: inStockCount, tone: 'emerald' },
+                    { label: 'Running low', value: lowCount, tone: 'amber' },
+                    { label: 'Out of stock', value: outCount, tone: 'rose' },
+                  ]}
+                  centerValue={balanceRows.length}
+                  centerLabel="item groups"
+                  caption="A group is one item in one store room. Low means at or below the item's reorder level."
+                />
+              </Panel>
+
+              <div className="lg:col-span-2">
+                <Panel title={strings.stock.balancesTitle} subtitle="Colours show what is ready and what is set aside.">
+                  {(balancesQuery.data ?? []).length === 0 ? (
+                    <EmptyState title={strings.stock.emptyBalances} />
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {balanceRows.map((row) => {
+                        const meta = stockStatusMeta[row.status];
+                        const unitWord = getUnitWord(row.itemId);
+                        const reservedShare =
+                          row.onHandQty > 0 ? Math.min(100, (row.reservedQty / row.onHandQty) * 100) : 0;
+
+                        return (
+                          <div key={row.id} className="rounded-xl border border-slate-200 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="truncate text-base font-bold text-slate-900">
+                                  {row.item?.name ?? strings.common.unknownItem}
+                                </div>
+                                <div className="mt-0.5 truncate text-sm text-slate-500">
+                                  {locationMap.get(row.locationId) ?? strings.common.unknownStore}
+                                </div>
+                              </div>
+                              <StatusBadge label={meta.label} tone={meta.tone} />
+                            </div>
+
+                            <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-full bg-teal-500" style={{ width: `${100 - reservedShare}%` }} />
+                              <div className="h-full bg-amber-500" style={{ width: `${reservedShare}%` }} />
+                            </div>
+
+                            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                              <div>
+                                <div className="text-lg font-bold tabular-nums text-teal-700">
+                                  {formatQuantityWithUnit(row.availableQty, unitWord)}
+                                </div>
+                                <div className="text-xs font-medium text-slate-500">Ready</div>
+                              </div>
+                              <div>
+                                <div className="text-lg font-bold tabular-nums text-slate-800">
+                                  {formatQuantityWithUnit(row.onHandQty, unitWord)}
+                                </div>
+                                <div className="text-xs font-medium text-slate-500">In store</div>
+                              </div>
+                              <div>
+                                <div className="text-lg font-bold tabular-nums text-amber-700">
+                                  {formatQuantityWithUnit(row.reservedQty, unitWord)}
+                                </div>
+                                <div className="text-xs font-medium text-slate-500">Set aside</div>
+                              </div>
+                            </div>
+
+                            {row.reorderLevel > 0 && (
+                              <p className="mt-2 text-xs text-slate-500">
+                                Reorder when ready stock falls below{' '}
+                                {formatQuantityWithUnit(row.reorderLevel, unitWord)}.
+                              </p>
+                            )}
                           </div>
-                          <div className="text-slate-500">{locName}</div>
-                        </td>
-                        <td className="py-2.5 text-right font-mono tabular-nums text-slate-700">
-                          {formatQuantityWithUnit(b.onHandQty, unitWord)}
-                        </td>
-                        <td className="py-2.5 text-right font-mono tabular-nums text-amber-700">
-                          {formatQuantityWithUnit(b.reservedQty, unitWord)}
-                        </td>
-                        <td className="py-2.5 text-right font-mono font-bold tabular-nums text-teal-700">
-                          {formatQuantityWithUnit(b.availableQty, unitWord)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Panel>
+              </div>
             </div>
           )}
-        </Panel>
+        </div>
       )}
 
       {activeTab === 'history' && (

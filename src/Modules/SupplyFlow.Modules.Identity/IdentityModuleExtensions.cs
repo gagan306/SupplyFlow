@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Identity.Domain;
 using SupplyFlow.Modules.Identity.Infrastructure;
 
@@ -11,15 +12,8 @@ public static class IdentityModuleExtensions
 {
     public static IServiceCollection AddIdentityModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var cs = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
-
         services.AddDbContext<IdentityDbContext>(options =>
-            options.UseSqlServer(cs, sql =>
-            {
-                sql.MigrationsHistoryTable($"__EFMigrationsHistory_{IdentityDbContext.Schema}", IdentityDbContext.Schema);
-                sql.MigrationsAssembly(typeof(IdentityDbContext).Assembly.GetName().Name);
-            }));
+            options.UseSupplyFlowDatabase(configuration, IdentityDbContext.Schema, typeof(IdentityDbContext).Assembly));
 
         services.AddIdentityCore<AppUser>(options =>
             {

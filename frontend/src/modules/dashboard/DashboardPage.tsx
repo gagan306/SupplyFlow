@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -12,7 +11,6 @@ import {
   ShieldAlert,
   TrendingUp,
 } from 'lucide-react';
-import { apiRequest } from '@/shared/api/httpClient';
 import { useAuth } from '@/shared/auth/AuthContext';
 import {
   ErrorBanner,
@@ -23,61 +21,20 @@ import {
   StatusBadge,
   statusToneFor,
 } from '@/shared/ui/UiPrimitives';
+import { BarList, DonutChart, type BarListItem } from '@/shared/ui/Charts';
 import { strings } from '@/content/strings';
 import { useRoleDashboard } from './api';
-
-interface ItemLookup {
-  id: number;
-  name: string;
-  sku: string;
-}
-
-interface LocationLookup {
-  id: number;
-  name: string;
-}
 
 export default function DashboardPage() {
   const { session, hasPermission } = useAuth();
   const { data, isLoading, error } = useRoleDashboard();
 
-  const itemsQuery = useQuery({
-    queryKey: ['dashboard-items-lookup'],
-    queryFn: () => apiRequest<ItemLookup[]>('/api/v1/catalog/items'),
-    enabled: hasPermission('Catalog.Read'),
-  });
-
-  const locationsQuery = useQuery({
-    queryKey: ['dashboard-locations-lookup'],
-    queryFn: () => apiRequest<LocationLookup[]>('/api/v1/organizations/locations'),
-    enabled: hasPermission('Org.Read'),
-  });
-
   const role = data?.role || session?.activeRole || 'Staff';
-  const subtitle =
-    strings.home.subtitlesByRole[role] ?? strings.home.subtitlesByRole.Staff;
+  const subtitle = strings.home.subtitlesByRole[role] ?? strings.home.subtitlesByRole.Staff;
 
   if (isLoading) return <LoadingState label={strings.home.loading} />;
   if (error) return <ErrorBanner message={strings.home.loadError} />;
   if (!data) return null;
-
-  const itemMap = new Map((itemsQuery.data ?? []).map((i) => [i.id, i]));
-  const locationMap = new Map((locationsQuery.data ?? []).map((l) => [l.id, l.name]));
-
-  function formatQueueTitle(category: string, title: string): string {
-    if (category === 'Low Stock') {
-      const match = /^Item #(\d+) at Location #(\d+)$/.exec(title);
-      if (match) {
-        const item = itemMap.get(Number(match[1]));
-        const locName = locationMap.get(Number(match[2])) ?? strings.common.unknownStore;
-        return `${item?.name ?? item?.sku ?? strings.common.unknownItem} • ${locName}`;
-      }
-    }
-    if (category === 'Overdue Loan' || category === 'Active Loan') {
-      return title.replace(/Asset #\d+\s*•\s*/, `${strings.home.categories.activeLoan} • `);
-    }
-    return title;
-  }
 
   function mapCategoryLabel(category: string): string {
     switch (category) {
@@ -102,6 +59,30 @@ export default function DashboardPage() {
     }
   }
 
+  const attentionItems: BarListItem[] = [];
+  if (data.requests) {
+    attentionItems.push({ label: 'Requests waiting', value: data.requests.pendingApprovalCount, tone: 'amber' });
+  }
+  if (data.stock) {
+    attentionItems.push({ label: 'Items running low', value: data.stock.lowStockItemsCount, tone: 'rose' });
+  }
+  if (data.assets) {
+    attentionItems.push({ label: 'Equipment in repair', value: data.assets.maintenanceAssets, tone: 'sky' });
+  }
+  if (data.loans) {
+    attentionItems.push({ label: 'Loans overdue', value: data.loans.overdueLoansCount, tone: 'rose' });
+  }
+
+  const assetOther = data.assets
+    ? Math.max(
+        0,
+        data.assets.totalAssets -
+          data.assets.availableAssets -
+          data.assets.checkedOutAssets -
+          data.assets.maintenanceAssets
+      )
+    : 0;
+
   return (
     <div className="space-y-6">
       <ModuleHeader
@@ -109,13 +90,11 @@ export default function DashboardPage() {
         title={strings.home.title}
         description={subtitle}
         actions={
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 shadow-2xs">
-            <Activity className="h-3.5 w-3.5 text-teal-600" />
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 shadow-2xs">
+            <Activity className="h-4 w-4 text-teal-600" />
             {strings.home.showingForPrefix}{' '}
             <span className="font-semibold text-slate-900">
-              {session?.activeUnitName ||
-                session?.organizationName ||
-                strings.home.allBranches}
+              {session?.activeUnitName || session?.organizationName || strings.home.allBranches}
             </span>
           </div>
         }
@@ -164,7 +143,7 @@ export default function DashboardPage() {
           <MetricCard
             label={strings.nav.requests.label}
             value={data.requests.pendingApprovalCount}
-            subtext={`${strings.home.manager.approvalsTitle}`}
+            subtext={strings.home.manager.approvalsTitle}
             accent={data.requests.pendingApprovalCount > 0 ? 'amber' : 'teal'}
             icon={<ClipboardCheck className="h-4 w-4" />}
           />
@@ -172,9 +151,7 @@ export default function DashboardPage() {
 
         {data.loans && (
           <MetricCard
-            label={
-              role === 'Staff' ? strings.home.staff.borrowedTitle : strings.nav.loans.label
-            }
+            label={role === 'Staff' ? strings.home.staff.borrowedTitle : strings.nav.loans.label}
             value={role === 'Staff' ? data.loans.myOpenLoansCount : data.loans.openLoansCount}
             subtext={`${data.loans.overdueLoansCount} late`}
             accent={data.loans.overdueLoansCount > 0 ? 'rose' : 'indigo'}
@@ -211,6 +188,61 @@ export default function DashboardPage() {
         )}
       </div>
 
+      {(data.stock || data.assets || data.loans || attentionItems.length > 0) && (
+        <div className="grid gap-6 md:grid-cols-2">
+          {data.stock && (
+            <Panel title="Stock levels" subtitle="What is ready to give out and what is set aside.">
+              <DonutChart
+                segments={[
+                  { label: 'Ready to use', value: data.stock.totalAvailableQty, tone: 'teal' },
+                  { label: 'Set aside', value: data.stock.totalReservedQty, tone: 'amber' },
+                ]}
+                centerValue={data.stock.totalOnHandQty}
+                centerLabel="in store"
+                caption={
+                  data.stock.lowStockItemsCount > 0
+                    ? `${data.stock.lowStockItemsCount} item(s) are running low and may need a new delivery.`
+                    : 'All items are above their reorder level.'
+                }
+              />
+            </Panel>
+          )}
+
+          {data.assets && (
+            <Panel title="Equipment status" subtitle="Where the reusable equipment is right now.">
+              <DonutChart
+                segments={[
+                  { label: 'Ready to lend', value: data.assets.availableAssets, tone: 'emerald' },
+                  { label: 'Borrowed', value: data.assets.checkedOutAssets, tone: 'indigo' },
+                  { label: 'In repair', value: data.assets.maintenanceAssets, tone: 'sky' },
+                  { label: 'Other', value: assetOther, tone: 'slate' },
+                ]}
+                centerValue={data.assets.totalAssets}
+                centerLabel="equipment"
+              />
+            </Panel>
+          )}
+
+          {data.loans && (
+            <Panel title="Borrowing" subtitle="Items currently out and anything late.">
+              <BarList
+                items={[
+                  { label: 'Open loans', value: data.loans.openLoansCount, tone: 'indigo' },
+                  { label: 'Overdue', value: data.loans.overdueLoansCount, tone: 'rose' },
+                  { label: 'Borrowed by you', value: data.loans.myOpenLoansCount, tone: 'teal' },
+                ]}
+              />
+            </Panel>
+          )}
+
+          {attentionItems.length > 0 && (
+            <Panel title="Needs attention" subtitle="The biggest queues right now.">
+              <BarList items={attentionItems} />
+            </Panel>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { label: 'Request items', path: '/requests', permission: 'Requests.Create' },
@@ -226,7 +258,7 @@ export default function DashboardPage() {
             <Link
               key={action.path}
               to={action.path}
-              className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-2xs transition hover:border-teal-500 hover:text-teal-700"
+              className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-base font-semibold text-slate-800 shadow-2xs transition hover:border-teal-500 hover:text-teal-700"
             >
               {action.label}
               <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-teal-600" />
@@ -234,54 +266,51 @@ export default function DashboardPage() {
           ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-12">
-          <Panel
-            title={strings.home.sectionAttentionTitle}
-            right={
-              <StatusBadge
-                label={`${data.actionQueue.length}`}
-                tone={data.actionQueue.some((i) => i.severity === 'critical') ? 'rose' : 'teal'}
-              />
-            }
-          >
-            {data.actionQueue.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
-                {strings.home.sectionAttentionEmpty}
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {data.actionQueue.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <StatusBadge
-                          label={mapCategoryLabel(item.category)}
-                          tone={statusToneFor(item.severity)}
-                        />
-                        <span className="truncate text-sm font-semibold text-slate-900">
-                          {formatQueueTitle(item.category, item.title)}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-slate-500">{item.subtitle}</p>
-                    </div>
-                    <Link
-                      to={`/${item.targetModule}`}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-600 hover:text-teal-700"
-                    >
-                      {strings.common.openAction}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+      <Panel
+        title={strings.home.sectionAttentionTitle}
+        subtitle="Work that is waiting for someone."
+        right={
+          <StatusBadge
+            label={`${data.actionQueue.length}`}
+            tone={data.actionQueue.some((i) => i.severity === 'critical') ? 'rose' : 'teal'}
+          />
+        }
+      >
+        {data.actionQueue.length === 0 ? (
+          <p className="py-6 text-center text-base text-slate-500">
+            {strings.home.sectionAttentionEmpty}
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {data.actionQueue.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge
+                      label={mapCategoryLabel(item.category)}
+                      tone={statusToneFor(item.severity)}
+                    />
+                    <span className="truncate text-base font-semibold text-slate-900">
+                      {item.title}
+                    </span>
                   </div>
-                ))}
+                  <p className="mt-0.5 truncate text-sm text-slate-500">{item.subtitle}</p>
+                </div>
+                <Link
+                  to={`/${item.targetModule}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-teal-600 hover:text-teal-700"
+                >
+                  {strings.common.openAction}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
-            )}
-          </Panel>
-        </div>
-      </div>
+            ))}
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

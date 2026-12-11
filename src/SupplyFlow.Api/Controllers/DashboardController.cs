@@ -9,6 +9,7 @@ using SupplyFlow.BuildingBlocks.Domain.Modules;
 using SupplyFlow.BuildingBlocks.Domain.Security;
 using SupplyFlow.Modules.Assets.Infrastructure;
 using SupplyFlow.Modules.Audit.Infrastructure;
+using SupplyFlow.Modules.Catalog.Infrastructure;
 using SupplyFlow.Modules.Loans.Infrastructure;
 using SupplyFlow.Modules.Notifications.Infrastructure;
 using SupplyFlow.Modules.Organization.Infrastructure;
@@ -36,6 +37,7 @@ public sealed class DashboardController(
     OrganizationDbContext orgDb,
     StockDbContext stockDb,
     AssetDbContext assetDb,
+    CatalogDbContext catalogDb,
     LoanDbContext loanDb,
     RequestDbContext requestDb,
     NotifyDbContext notifyDb,
@@ -193,7 +195,7 @@ public sealed class DashboardController(
                     $"org-{o.Id}",
                     "Tenant",
                     o.Name,
-                    $"Slug: {o.Slug} • Active: {o.IsActive}",
+                    o.IsActive ? "Active organization" : "Inactive organization",
                     "info",
                     "organization"));
             }
@@ -231,14 +233,21 @@ public sealed class DashboardController(
             }
 
             var activeLoans = await loanQuery.OrderBy(l => l.DueAt).Take(4).ToListAsync(ct);
+            var loanAssetIds = activeLoans.Select(l => l.AssetId).Distinct().ToList();
+            var loanAssetTags = (await assetDb.Assets.AsNoTracking()
+                    .Where(a => loanAssetIds.Contains(a.Id))
+                    .Select(a => new { a.Id, a.AssetTag })
+                    .ToListAsync(ct))
+                .ToDictionary(a => a.Id, a => a.AssetTag);
+
             foreach (var l in activeLoans)
             {
                 var overdue = l.Status == Modules.Loans.Domain.LoanStatus.Overdue || l.DueAt < DateTime.UtcNow;
                 items.Add(new DashboardActionItem(
                     $"loan-{l.Id}",
                     overdue ? "Overdue Loan" : "Active Loan",
-                    $"Asset #{l.AssetId} • Due {l.DueAt:yyyy-MM-dd}",
-                    l.Note,
+                    loanAssetTags.GetValueOrDefault(l.AssetId, "Borrowed equipment"),
+                    $"{(overdue ? "Was due" : "Due")} {l.DueAt:yyyy-MM-dd}",
                     overdue ? "critical" : "info",
                     "loans"));
             }
@@ -253,14 +262,28 @@ public sealed class DashboardController(
                 .Take(4)
                 .ToListAsync(ct);
 
+            var lowItemIds = lowBalances.Select(b => b.ItemId).Distinct().ToList();
+            var lowItemNames = (await catalogDb.Items.AsNoTracking()
+                    .Where(i => lowItemIds.Contains(i.Id))
+                    .Select(i => new { i.Id, i.Name })
+                    .ToListAsync(ct))
+                .ToDictionary(i => i.Id, i => i.Name);
+            var lowLocationIds = lowBalances.Select(b => b.LocationId).Distinct().ToList();
+            var lowLocationNames = (await orgDb.Locations.AsNoTracking()
+                    .Where(l => lowLocationIds.Contains(l.Id))
+                    .Select(l => new { l.Id, l.Name })
+                    .ToListAsync(ct))
+                .ToDictionary(l => l.Id, l => l.Name);
+
             foreach (var b in lowBalances)
             {
+                var available = b.Quantity - b.ReservedQty;
                 items.Add(new DashboardActionItem(
                     $"stock-{b.Id}",
                     "Low Stock",
-                    $"Item #{b.ItemId} at Location #{b.LocationId}",
-                    $"OnHand: {b.Quantity} • Reserved: {b.ReservedQty} • Available: {b.Quantity - b.ReservedQty}",
-                    (b.Quantity - b.ReservedQty) <= 5 ? "critical" : "warning",
+                    lowItemNames.GetValueOrDefault(b.ItemId, "Supply item"),
+                    $"{lowLocationNames.GetValueOrDefault(b.LocationId, "Store room")} • {available} ready",
+                    available <= 5 ? "critical" : "warning",
                     "stock"));
             }
         }
@@ -278,8 +301,8 @@ public sealed class DashboardController(
                 items.Add(new DashboardActionItem(
                     $"asset-{a.Id}",
                     "Maintenance",
-                    $"{a.AssetTag} ({a.SerialNumber})",
-                    $"Status: {a.Status} • Condition: {a.Condition}",
+                    a.AssetTag,
+                    $"Condition: {a.Condition} • In repair",
                     "warning",
                     "assets"));
             }
@@ -318,8 +341,8 @@ public sealed class DashboardController(
                 items.Add(new DashboardActionItem(
                     $"audit-{a.Id}",
                     "Audit",
-                    a.Action,
-                    $"{a.EntityType} #{a.EntityId} by {a.CreatedBy}",
+                    "Change recorded",
+                    $"{a.EntityType} by {a.CreatedBy}",
                     "neutral",
                     "audit"));
             }

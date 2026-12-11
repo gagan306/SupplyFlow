@@ -159,6 +159,17 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
+### Running without Docker or SQL Server (SQLite development database)
+If no SQL Server is available, the API can run on local SQLite files (one file per module under `App_Data/`):
+
+```bash
+dotnet run --project src/SupplyFlow.Api --launch-profile http-sqlite
+# API on http://localhost:5055, seeded demo data included
+```
+
+SQL Server remains the default. SQLite is selected with `Database__Provider=Sqlite`
+(optionally `Database__SqliteDirectory=<path>`); it builds the schema from the EF model instead of migrations.
+
 ---
 
 ## 4. Complete Database Schema Reference (EF Core Implemented)
@@ -238,7 +249,9 @@ All schemas and tables defined in Section 5 of `Supply_Management_Plan.docx` are
 - **Event-driven notifications (Iteration 7):** nine integration events, request chat threads, in-app notifications, preferences with mute support, and a SignalR hub (`/hubs/notifications`).
 - **Audit, reports and jobs (Iteration 8):** automatic EF Core row-level audit interceptor, Excel import/export (items, opening stock), Excel/PDF operational reports, Hangfire nightly overdue-loan and low-stock jobs, reservations and maintenance APIs.
 - **Hardening (Iteration 9):** Redis cache and SignalR backplane (optional), rate limiting, OpenTelemetry, security headers, transactional outbox with dispatcher, and a Testcontainers SQL Server test.
-- **Barcode output (Iteration 2 completion):** QR/Code128 SVG and QR PNG rendering, image decoding, printable label-sheet PDFs and staff ID card PDFs.
+- **Barcode output (Iteration 2 completion):** QR/Code128 SVG and QR PNG rendering, PNG decoding, printable label-sheet PDFs and staff ID card PDFs.
+- **Readable UI for normal users:** larger base text scale, plain-language dashboard with visual charts (stock composition, equipment status, loans, attention queues), visual stock cards with status badges and ready/set-aside bars, and internal numeric IDs removed from user-facing screens.
+- **Runs without Docker:** SQLite development provider (`--launch-profile http-sqlite`), keeping SQL Server as the default for Docker/production.
 
 ### Plan Status (Iterations 0–10)
 

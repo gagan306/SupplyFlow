@@ -96,6 +96,8 @@ SQL Server 2022  (11 schemas: identity, org, catalog, barcode, stock, asset, loa
 - Every table has `CreatedAt`/`CreatedBy`; main tables additionally `UpdatedAt`/`IsDeleted` (soft delete).
 - Tenant entities carry `OrganizationId`; EF Core global query filters isolate organizations automatically.
 - Tables with concurrent edits (`StockBalances`, `Assets`) carry `RowVersion` for optimistic concurrency.
+- SQL Server is the production provider; a SQLite provider (one file per module) is available for local
+  development without Docker.
 - Stock and loans are never silently edited: stock is an append-only ledger, loans keep their full history.
 
 ### 3.2 Module → schema → key tables
@@ -225,6 +227,18 @@ background dispatcher (default poll 5 s). This means:
 - A failing notification never fails the business transaction.
 - Events survive an API restart and are retried until processed.
 
+### 4.10 User experience for non-technical staff
+
+- A larger base type scale (17 px root) makes content readable for inventory staff, not just developers.
+- The dashboard combines metric cards with dependency-free SVG charts: stock composition (ready vs set aside),
+  equipment status (ready/borrowed/repair), borrowing bars and a "needs attention" queue.
+- The stock screen shows totals, a health donut (in stock / running low / out of stock) and one visual card per
+  item group with a status badge and a ready-vs-set-aside bar.
+- Internal numeric ids are replaced by item, store, asset and user names in the dashboard, notifications and
+  lists; technical identifiers remain only where they are the business key (asset tags, barcode values, request
+  numbers) or on the admin audit screen.
+- Empty states, plain-language status labels and role-specific subtitles are used throughout.
+
 ---
 
 ## 5. Security
@@ -248,7 +262,7 @@ background dispatcher (default poll 5 s). This means:
 |---|---|
 | ASP.NET Core Web API | Used (.NET 10) |
 | EF Core + migrations | Used (one `DbContext` per module) |
-| PostgreSQL **or** SQL Server | SQL Server 2022 (the plan allows either) |
+| PostgreSQL **or** SQL Server | SQL Server 2022 (the plan allows either); SQLite for zero-setup local development |
 | Docker & Compose | Used (SQL Server + API + frontend + Redis) |
 | Serilog | Used |
 | Swagger / OpenAPI | Used (Swashbuckle) |
@@ -297,6 +311,9 @@ dotnet build SupplyFlow.sln
 dotnet test SupplyFlow.sln
 dotnet run --project src/SupplyFlow.Api
 
+# without Docker/SQL Server: local SQLite development database
+dotnet run --project src/SupplyFlow.Api --launch-profile http-sqlite
+
 cd frontend
 npm ci
 npm run lint && npm run typecheck && npm run dev
@@ -307,6 +324,8 @@ npm run lint && npm run typecheck && npm run dev
 | Key | Meaning | Default |
 |---|---|---|
 | `ConnectionStrings:DefaultConnection` | SQL Server connection | required |
+| `Database:Provider` | `SqlServer` or `Sqlite` (local development) | `SqlServer` |
+| `Database:SqliteDirectory` | Folder for the per-module SQLite files | `App_Data` |
 | `Jwt:SigningKey` | HMAC key (≥ 32 chars) | required |
 | `Redis:ConnectionString` | Enables Redis cache + SignalR backplane | empty (memory) |
 | `BackgroundJobs:Enabled` | Starts Hangfire | `true` |
@@ -329,10 +348,11 @@ Demo accounts (Development only, password `SupplyFlow!2026`): `platform@supplyfl
 |---|---|
 | `dotnet build SupplyFlow.sln` | Succeeds, 0 errors |
 | Unit tests (architecture, boundaries, RBAC) | 6 passed |
-| Integration tests (API security/health, barcode, PDF, Excel/PDF export, outbox round-trip, event catalog, PNG round-trip, Testcontainers) | 25 passed |
-| Testcontainers SQL Server test | Runs with Docker; self-skips without a container runtime |
-| Frontend build | Not run in this environment (no Node/npm); CI workflow runs lint, typecheck and build |
-| Docker Compose run | Not run in this environment (no Docker); configuration updated and documented |
+| Integration tests (API security/health, barcode, PDF, Excel/PDF export, outbox round-trip, event catalog, PNG round-trip, audit collector, Testcontainers) | 26 passed |
+| Frontend `lint`, `typecheck`, `build` | Passed with Node 22 |
+| SQLite development run | API started; login, dashboard, stock, reports (XLSX/PDF), barcode image/label PDF/decode, outbox dispatch, notifications and automatic audit verified end to end |
+| Testcontainers SQL Server test | Runs with Docker and `SUPPLYFLOW_TESTCONTAINERS=1`; self-skips otherwise |
+| Docker Compose run | Not run in this environment (no Docker); CI builds both images |
 
 ---
 
@@ -360,6 +380,9 @@ Demo accounts (Development only, password `SupplyFlow!2026`): `platform@supplyfl
     prove real SQL Server behavior. Run it on a Docker host for that.
 12. Not every module has dedicated automated tests yet; architecture/RBAC, API surface, barcode/PDF, report export
     and outbox behavior are covered.
+13. The SQLite development provider builds the schema from the EF model (`EnsureCreated`) instead of applying the
+    SQL Server migrations, and `RowVersion` there is a plain concurrency token without database-generated values,
+    so it is for local development only.
 
 ---
 

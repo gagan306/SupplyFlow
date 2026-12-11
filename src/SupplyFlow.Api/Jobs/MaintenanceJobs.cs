@@ -84,14 +84,14 @@ public sealed class MaintenanceJobs(
             .ToListAsync();
         var items = (await catalogDb.Items.IgnoreQueryFilters()
                 .Where(i => !i.IsDeleted && i.ReorderLevel > 0)
-                .Select(i => new { i.Id, i.ReorderLevel })
+                .Select(i => new { i.Id, i.Name, i.ReorderLevel })
                 .ToListAsync())
-            .ToDictionary(i => i.Id, i => i.ReorderLevel);
+            .ToDictionary(i => i.Id, i => i);
         var locations = (await orgDb.Locations.IgnoreQueryFilters()
                 .Where(l => !l.IsDeleted)
-                .Select(l => new { l.Id, l.OrgUnitId })
+                .Select(l => new { l.Id, l.Name, l.OrgUnitId })
                 .ToListAsync())
-            .ToDictionary(l => l.Id, l => l.OrgUnitId);
+            .ToDictionary(l => l.Id, l => l);
 
         var raised = 0;
         foreach (var organization in balances.GroupBy(b => b.OrganizationId))
@@ -100,17 +100,18 @@ public sealed class MaintenanceJobs(
 
             foreach (var balance in organization)
             {
-                if (!items.TryGetValue(balance.ItemId, out var reorderLevel)) continue;
+                if (!items.TryGetValue(balance.ItemId, out var item)) continue;
                 var available = balance.Quantity - balance.ReservedQty;
-                if (available > reorderLevel) continue;
-                if (!locations.TryGetValue(balance.LocationId, out var unitId)) continue;
+                if (available > item.ReorderLevel) continue;
+                if (!locations.TryGetValue(balance.LocationId, out var location)) continue;
 
-                var recipients = await userDirectory.GetActiveUserIdsInUnitAsync(organization.Key, unitId);
+                var recipients = await userDirectory.GetActiveUserIdsInUnitAsync(organization.Key, location.OrgUnitId);
                 if (recipients.Count == 0) continue;
 
                 await eventBus.PublishAsync(new LowStockDetectedEvent(
-                    organization.Key, balance.ItemId, balance.LocationId,
-                    available, reorderLevel, recipients, DateTime.UtcNow));
+                    organization.Key, balance.ItemId, item.Name,
+                    balance.LocationId, location.Name,
+                    available, item.ReorderLevel, recipients, DateTime.UtcNow));
                 raised++;
             }
         }

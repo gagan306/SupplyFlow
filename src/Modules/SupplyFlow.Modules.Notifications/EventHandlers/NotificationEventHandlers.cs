@@ -226,7 +226,7 @@ public sealed class LowStockNotificationHandler(NotifyDbContext db, IRealtimeNot
             await NotificationWriter.CreateAsync(
                 db, notifier, e.OrganizationId, userId, "LowStock",
                 "Low stock",
-                $"Item #{e.ItemId} at location #{e.LocationId} has {e.AvailableQty} left (reorder level {e.ReorderLevel}).",
+                $"{e.ItemName} at {e.LocationName} has {e.AvailableQty} left (reorder level {e.ReorderLevel}).",
                 "Stock", e.ItemId, ct);
         }
     }

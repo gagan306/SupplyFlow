@@ -325,11 +325,11 @@ export default function AssetsPage() {
                   return (
                     <tr key={a.id} className="hover:bg-slate-50/80">
                       <td className="py-3">
-                        <div className="font-mono text-xs font-bold text-teal-700">{a.assetTag}</div>
-                        {item && <div className="text-xs text-slate-700">{item.name}</div>}
+                        <div className="font-mono text-sm font-bold text-teal-700">{a.assetTag}</div>
+                        {item && <div className="text-sm text-slate-700">{item.name}</div>}
                       </td>
-                      <td className="py-3 font-mono text-xs text-slate-700">{a.serialNumber}</td>
-                      <td className="py-3 text-xs text-slate-600">{locName}</td>
+                      <td className="py-3 font-mono text-sm text-slate-700">{a.serialNumber}</td>
+                      <td className="py-3 text-sm text-slate-600">{locName}</td>
                       <td className="py-3">
                         <StatusBadge
                           label={mapLabel(enumLabels.assetStatus, a.status)}
@@ -342,7 +342,7 @@ export default function AssetsPage() {
                           tone={statusToneFor(a.condition)}
                         />
                       </td>
-                      <td className="py-3 text-right font-mono text-xs tabular-nums text-slate-700">
+                      <td className="py-3 text-right font-mono text-sm tabular-nums text-slate-700">
                         {a.purchaseCost ? `NPR ${a.purchaseCost.toLocaleString()}` : strings.common.noneDash}
                       </td>
                       {canWrite && (

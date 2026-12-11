@@ -1,10 +1,15 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using QuestPDF.Infrastructure;
+using SupplyFlow.Api.Persistence;
 using SupplyFlow.Api.Reporting;
 using SupplyFlow.BuildingBlocks.Application.Events;
 using SupplyFlow.Modules.Barcode.Domain;
 using SupplyFlow.Modules.Barcode.Generation;
+using SupplyFlow.Modules.Loans.Domain;
+using SupplyFlow.Modules.Loans.Infrastructure;
 using ZXing;
 
 namespace SupplyFlow.IntegrationTests;
@@ -109,6 +114,43 @@ public class FeatureTests
         Assert.Equal(original.LoanId, restored.LoanId);
         Assert.Equal(original.AssetTag, restored.AssetTag);
         Assert.Equal(original.BorrowerUserId, restored.BorrowerUserId);
+    }
+
+    [Fact]
+    public async Task Audit_Collector_Records_Generated_Ids_After_Save()
+    {
+        var collector = new AuditCollector();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<LoanDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new LoanDbContext(options, tenantContext: null, auditCollector: collector);
+        await db.Database.EnsureCreatedAsync();
+
+        var loan = new Loan
+        {
+            OrganizationId = 1,
+            AssetId = 10,
+            BorrowerUserId = 2,
+            IssuedBy = 2,
+            IssuedAt = DateTime.UtcNow,
+            DueAt = DateTime.UtcNow.AddDays(7),
+            ConditionOut = "Good",
+            Status = LoanStatus.Open,
+            Note = "audit test",
+            CreatedBy = "tester"
+        };
+        db.Loans.Add(loan);
+        await db.SaveChangesAsync();
+
+        var entries = collector.Drain();
+        var added = Assert.Single(entries, entry => entry.Action == "Loan.Added");
+
+        Assert.Equal(loan.Id.ToString(), added.EntityId);
+        Assert.Contains($"\"Id\":{loan.Id}", added.NewValues);
     }
 
     [Fact]

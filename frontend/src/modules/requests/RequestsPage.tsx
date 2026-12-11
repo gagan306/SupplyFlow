@@ -421,7 +421,7 @@ export default function RequestsPage() {
                                   {detailQuery.data.lines.map((line) => (
                                     <div key={line.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs">
                                       <span className="font-semibold text-slate-800">
-                                        {itemMap.get(line.itemId)?.name ?? `Item #${line.itemId}`}
+                                        {itemMap.get(line.itemId)?.name ?? strings.common.unknownItem}
                                       </span>
                                       <span className="font-mono text-slate-600">
                                         asked {line.requestedQty} • approved {line.approvedQty} • sent {line.dispatchedQty} • received {line.receivedQty}

@@ -70,8 +70,8 @@ export function ModuleHeader({
     <div className="mb-6 flex flex-col gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-teal-700">{eyebrow}</p>
-        <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{description}</p>
+        <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-slate-900">{title}</h1>
+        <p className="mt-1.5 text-base text-slate-600">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
     </div>
@@ -107,8 +107,8 @@ export function MetricCard({
         <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</span>
         {icon && <span className="text-slate-400">{icon}</span>}
       </div>
-      <div className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">{value}</div>
-      {subtext && <p className="mt-1 text-xs text-slate-500">{subtext}</p>}
+      <div className="mt-2 font-display text-3xl font-bold tabular-nums text-slate-900">{value}</div>
+      {subtext && <p className="mt-1 text-sm text-slate-500">{subtext}</p>}
     </div>
   );
 }
@@ -128,8 +128,8 @@ export function Panel({
     <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
         <div>
-          <h2 className="font-display text-sm font-bold text-slate-900">{title}</h2>
-          {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+          <h2 className="font-display text-base font-bold text-slate-900">{title}</h2>
+          {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
         </div>
         {right}
       </div>
@@ -419,7 +419,7 @@ export function Tabs({
           {tab.label}
           {typeof tab.count === 'number' && (
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+              className={`rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${
                 active === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
               }`}
             >

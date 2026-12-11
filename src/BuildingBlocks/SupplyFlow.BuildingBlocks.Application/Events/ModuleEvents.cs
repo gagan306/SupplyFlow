@@ -71,7 +71,9 @@ public sealed record SupplyRequestReceivedEvent(
 public sealed record LowStockDetectedEvent(
     long OrganizationId,
     long ItemId,
+    string ItemName,
     long LocationId,
+    string LocationName,
     decimal AvailableQty,
     decimal ReorderLevel,
     IReadOnlyList<long> RecipientUserIds,

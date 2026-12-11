@@ -30,3 +30,6 @@ frontend/.eslintcache
 
 # Project blueprint document (kept locally, not in the source tree)
 Supply_Management_Plan.docx
+
+# Local SQLite development databases
+App_Data/

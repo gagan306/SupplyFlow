@@ -960,7 +960,7 @@ export default function OrganizationPage() {
                     className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-xs ring-1 ring-slate-200"
                   >
                     <span className="font-medium text-slate-700">
-                      {unitMap.get(role.orgUnitId)?.name ?? `Unit #${role.orgUnitId}`} • {role.roleName}
+                      {unitMap.get(role.orgUnitId)?.name ?? 'Unknown branch'} • {role.roleName}
                     </span>
                     <button
                       type="button"

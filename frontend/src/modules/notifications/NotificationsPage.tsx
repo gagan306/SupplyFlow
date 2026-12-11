@@ -199,7 +199,7 @@ export default function NotificationsPage() {
                       <Bell className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
                       <div>
                         <div className="text-sm font-bold text-slate-900">{n.title}</div>
-                        <p className="mt-0.5 text-xs text-slate-600">{n.body}</p>
+                        <p className="mt-0.5 text-sm text-slate-600">{n.body}</p>
                         <div className="mt-1 font-mono text-xs text-slate-400">
                           {formatShortDate(n.createdAt)}
                         </div>
@@ -311,7 +311,7 @@ export default function NotificationsPage() {
                               {mine ? strings.common.youLabel : userMap.get(message.senderId) ?? strings.common.staffMemberFallback}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] text-slate-400">{formatShortDate(message.sentAt)}</span>
+                              <span className="text-xs text-slate-400">{formatShortDate(message.sentAt)}</span>
                               {mine && (
                                 <button
                                   type="button"

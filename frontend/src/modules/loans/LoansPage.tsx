@@ -343,8 +343,8 @@ export default function LoansPage() {
                           tone={statusToneFor(loan.status)}
                         />
                       </div>
-                      <p className="mt-1 text-xs text-slate-600">{loan.note}</p>
-                      <div className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-sm text-slate-600">{loan.note}</p>
+                      <div className="mt-1 text-sm text-slate-500">
                         {strings.loans.personBorrowingLabel} {resolveBorrower(loan.borrowerUserId)} •{' '}
                         {strings.loans.conditionOutLabel}{' '}
                         {mapLabel(enumLabels.condition, loan.conditionOut)}
@@ -352,7 +352,7 @@ export default function LoansPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-4">
-                      <div className="text-right font-mono text-xs text-slate-600">
+                      <div className="text-right font-mono text-sm text-slate-600">
                         <div>
                           {strings.loans.givenOutOnLabel} {formatShortDate(loan.issuedAt)}
                         </div>
