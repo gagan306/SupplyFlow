@@ -10,15 +10,22 @@ public sealed class SupplyFlowApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+
+        // Program reads these while building the host, before WebApplicationFactory's
+        // ConfigureAppConfiguration is applied. UseSetting feeds host configuration,
+        // which is why the tests work on CI where no local appsettings exist.
+        builder.UseSetting("Jwt:SigningKey", "IntegrationTest_Signing_Key_At_Least_32_Chars_Long!");
+        builder.UseSetting(
+            "ConnectionStrings:DefaultConnection",
+            "Server=localhost;Database=SupplyFlowIntegrationTests;User Id=sa;Password=NotARealPassword1!;TrustServerCertificate=True;Encrypt=False;");
+        builder.UseSetting("BackgroundJobs:Enabled", "false");
+        builder.UseSetting("Outbox:DispatcherEnabled", "false");
+
         builder.ConfigureAppConfiguration((_, cfg) =>
         {
             cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=SupplyFlowIntegrationTests;User Id=sa;Password=NotARealPassword1!;TrustServerCertificate=True;Encrypt=False;",
-                ["SUPPLYFLOW_SKIP_MIGRATE"] = "true",
-                ["BackgroundJobs:Enabled"] = "false",
-                ["Outbox:DispatcherEnabled"] = "false",
-                ["Jwt:SigningKey"] = "IntegrationTest_Signing_Key_At_Least_32_Chars_Long!"
+                ["SUPPLYFLOW_SKIP_MIGRATE"] = "true"
             });
         });
     }
