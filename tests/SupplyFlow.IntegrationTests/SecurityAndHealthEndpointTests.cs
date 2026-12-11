@@ -14,6 +14,7 @@ public sealed class SupplyFlowApiFactory : WebApplicationFactory<Program>
         {
             cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=SupplyFlowIntegrationTests;User Id=sa;Password=NotARealPassword1!;TrustServerCertificate=True;Encrypt=False;",
                 ["SUPPLYFLOW_SKIP_MIGRATE"] = "true",
                 ["BackgroundJobs:Enabled"] = "false",
                 ["Outbox:DispatcherEnabled"] = "false",
