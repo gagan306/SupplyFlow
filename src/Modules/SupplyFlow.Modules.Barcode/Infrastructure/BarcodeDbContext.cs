@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Barcode.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Barcode.Infrastructure;
 
 public sealed class BarcodeDbContext(
     DbContextOptions<BarcodeDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<BarcodeDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<BarcodeDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "barcode";
     protected override string SchemaName => Schema;

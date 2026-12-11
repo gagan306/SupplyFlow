@@ -1,8 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SupplyFlow.BuildingBlocks.Application.Contracts;
+using SupplyFlow.BuildingBlocks.Application.Events;
+using SupplyFlow.BuildingBlocks.Application.Notifications;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
+using SupplyFlow.Modules.Notifications.EventHandlers;
 using SupplyFlow.Modules.Notifications.Infrastructure;
 
 namespace SupplyFlow.Modules.Notifications;
@@ -35,6 +39,21 @@ public static class NotificationsModuleExtensions
     {
         services.AddModuleDbContext<NotifyDbContext>(configuration, NotifyDbContext.Schema);
         services.AddScoped<INotificationOverviewReader, NotificationOverviewReader>();
+
+        // Realtime push is provided by the host (SignalR); headless runs get a no-op.
+        services.TryAddSingleton<IRealtimeNotifier, NoOpRealtimeNotifier>();
+
+        // Event-driven notifications and request chat threads.
+        services.AddScoped<IModuleEventHandler<LoanCheckedOutEvent>, LoanCheckedOutNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<LoanReturnedEvent>, LoanReturnedNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<LoanOverdueEvent>, LoanOverdueNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<SupplyRequestSubmittedEvent>, SupplyRequestSubmittedNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<SupplyRequestDecidedEvent>, SupplyRequestDecidedNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<SupplyRequestDispatchedEvent>, SupplyRequestDispatchedNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<SupplyRequestReceivedEvent>, SupplyRequestReceivedNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<LowStockDetectedEvent>, LowStockNotificationHandler>();
+        services.AddScoped<IModuleEventHandler<ChatMessageSentEvent>, ChatMessageRealtimeHandler>();
+
         return services;
     }
 }

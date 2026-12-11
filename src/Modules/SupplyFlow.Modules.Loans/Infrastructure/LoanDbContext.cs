@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Loans.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Loans.Infrastructure;
 
 public sealed class LoanDbContext(
     DbContextOptions<LoanDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<LoanDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<LoanDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "loan";
     protected override string SchemaName => Schema;

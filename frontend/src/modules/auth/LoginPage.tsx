@@ -12,6 +12,9 @@ interface DemoAccount {
   hint: string;
 }
 
+// Development convenience only: these demo credentials never reach a production build.
+const DEMO_PASSWORD = 'SupplyFlow!2026';
+
 export function LoginPage() {
   const { login } = useAuth();
   const [email, setEmail] = useState(import.meta.env.DEV ? 'manager.bagmati@horizon.local' : '');
@@ -40,18 +43,11 @@ export function LoginPage() {
     }
   }
 
-  async function quickLogin(targetEmail: string) {
+  function fillDemoAccount(targetEmail: string) {
     if (!import.meta.env.DEV) return;
     setEmail(targetEmail);
+    setPassword(DEMO_PASSWORD);
     setError(null);
-    setSubmitting(true);
-    try {
-      await login(targetEmail, 'SupplyFlow!2026');
-    } catch {
-      setError(strings.auth.signInFailed);
-    } finally {
-      setSubmitting(false);
-    }
   }
 
   return (
@@ -134,8 +130,7 @@ export function LoginPage() {
                     <button
                       key={acc.email}
                       type="button"
-                      disabled={submitting}
-                      onClick={() => void quickLogin(acc.email)}
+                      onClick={() => fillDemoAccount(acc.email)}
                       className="group rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-left transition hover:border-teal-500 hover:bg-teal-50/50"
                     >
                       <div className="text-xs font-bold text-slate-900 group-hover:text-teal-800">

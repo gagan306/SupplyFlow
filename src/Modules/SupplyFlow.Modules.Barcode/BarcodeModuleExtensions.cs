@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using QuestPDF.Infrastructure;
 using SupplyFlow.BuildingBlocks.Application.Contracts;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Barcode.Domain;
+using SupplyFlow.Modules.Barcode.Generation;
 using SupplyFlow.Modules.Barcode.Infrastructure;
 
 namespace SupplyFlow.Modules.Barcode;
@@ -28,6 +30,12 @@ public static class BarcodeModuleExtensions
     {
         services.AddModuleDbContext<BarcodeDbContext>(configuration, BarcodeDbContext.Schema);
         services.AddScoped<IBarcodeOverviewReader, BarcodeOverviewReader>();
+        services.AddSingleton<BarcodeImageGenerator>();
+        services.AddSingleton<BarcodePdfGenerator>();
+
+        // QuestPDF Community licence: free for open-source / non-commercial projects.
+        QuestPDF.Settings.License = LicenseType.Community;
+
         return services;
     }
 }

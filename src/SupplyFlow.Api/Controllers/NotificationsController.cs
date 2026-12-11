@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SupplyFlow.BuildingBlocks.Application.Context;
+using SupplyFlow.BuildingBlocks.Application.Events;
 using SupplyFlow.BuildingBlocks.Domain.Security;
 using SupplyFlow.BuildingBlocks.Infrastructure.Security;
 using SupplyFlow.Modules.Notifications.Domain;
@@ -12,7 +13,7 @@ namespace SupplyFlow.Api.Controllers;
 [ApiController]
 [Route("api/v1/notifications")]
 [Authorize]
-public sealed class NotificationsController(NotifyDbContext db, ITenantContext tenantContext) : ControllerBase
+public sealed class NotificationsController(NotifyDbContext db, ITenantContext tenantContext, IModuleEventBus eventBus) : ControllerBase
 {
     public sealed record PreferenceRequest(string Type, bool IsEnabled);
     public sealed record CreateConversationRequest(ConversationType ConversationType, string Title, long? RequestId, IReadOnlyList<long>? MemberUserIds);
@@ -294,6 +295,11 @@ public sealed class NotificationsController(NotifyDbContext db, ITenantContext t
         };
         db.Messages.Add(message);
         await db.SaveChangesAsync(ct);
+
+        await eventBus.PublishAsync(new ChatMessageSentEvent(
+            message.OrganizationId, id, message.SenderId,
+            tenantContext.FullName, message.Body, message.SentAt), ct);
+
         return Ok(message);
     }
 

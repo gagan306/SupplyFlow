@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Catalog.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Catalog.Infrastructure;
 
 public sealed class CatalogDbContext(
     DbContextOptions<CatalogDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<CatalogDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<CatalogDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "catalog";
     protected override string SchemaName => Schema;

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SupplyFlow.Api.Security;
@@ -14,6 +15,7 @@ namespace SupplyFlow.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
+[EnableRateLimiting("auth")]
 public sealed class AuthController(
     UserManager<AppUser> userManager,
     IdentityDbContext identityDb,
@@ -22,8 +24,7 @@ public sealed class AuthController(
     IOptions<JwtOptions> jwtOptions,
     ITenantContext tenantContext,
     IAuditWriter auditWriter,
-    IWebHostEnvironment env,
-    IConfiguration configuration) : ControllerBase
+    IWebHostEnvironment env) : ControllerBase
 {
     public sealed record LoginRequest(string Email, string Password);
 
@@ -181,10 +182,8 @@ public sealed class AuthController(
     [AllowAnonymous]
     public IActionResult GetDemoAccounts()
     {
-        var allowDemo = env.IsDevelopment() ||
-            string.Equals(configuration["SUPPLYFLOW_ALLOW_DEMO_SEED"], "true", StringComparison.OrdinalIgnoreCase);
-
-        if (!allowDemo)
+        // Demo credentials are a development convenience and are never exposed in production.
+        if (!env.IsDevelopment())
         {
             return NotFound();
         }

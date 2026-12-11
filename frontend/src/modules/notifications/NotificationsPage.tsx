@@ -52,9 +52,10 @@ interface UserLookup {
 }
 
 const PREFERENCE_TYPES = [
-  { type: 'SupplyRequestSubmitted', label: 'New supply requests' },
-  { type: 'RequestApproved', label: 'Request decisions' },
+  { type: 'SupplyRequest', label: 'Supply request updates' },
   { type: 'ShipmentDispatched', label: 'Shipments on the way' },
+  { type: 'ShipmentReceived', label: 'Shipments received' },
+  { type: 'AssetCheckedOut', label: 'Items checked out' },
   { type: 'LoanOverdue', label: 'Late borrowed items' },
   { type: 'LowStock', label: 'Low stock warnings' },
 ];
@@ -69,10 +70,12 @@ export default function NotificationsPage() {
   const notifQuery = useQuery({
     queryKey: ['my-notifications'],
     queryFn: () => apiRequest<NotificationRow[]>('/api/v1/notifications'),
+    refetchInterval: 15000,
   });
   const convQuery = useQuery({
     queryKey: ['my-conversations'],
     queryFn: () => apiRequest<ConversationRow[]>('/api/v1/notifications/conversations'),
+    refetchInterval: 30000,
   });
   const prefsQuery = useQuery({
     queryKey: ['notification-preferences'],
@@ -86,6 +89,7 @@ export default function NotificationsPage() {
     queryKey: ['conversation-messages', selectedConversation?.id],
     queryFn: () => apiRequest<MessageRow[]>(`/api/v1/notifications/conversations/${selectedConversation?.id}/messages`),
     enabled: selectedConversation !== null,
+    refetchInterval: selectedConversation ? 10000 : false,
   });
 
   const onError = (err: unknown) => {

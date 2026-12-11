@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SupplyFlow.BuildingBlocks.Application.Context;
+using SupplyFlow.BuildingBlocks.Application.Events;
 using SupplyFlow.BuildingBlocks.Domain.Security;
 using SupplyFlow.BuildingBlocks.Infrastructure.Security;
 using SupplyFlow.Modules.Audit;
@@ -21,7 +22,8 @@ public sealed class RequestsController(
     OrganizationDbContext orgDb,
     StockDbContext stockDb,
     ITenantContext tenantContext,
-    IAuditWriter auditWriter) : ControllerBase
+    IAuditWriter auditWriter,
+    IModuleEventBus eventBus) : ControllerBase
 {
     public sealed record CreateSupplyRequestLineDto(long ItemId, decimal RequestedQty, string Note);
     public sealed record CreateSupplyRequestDto(RequestPriority Priority, string Reason, IReadOnlyList<CreateSupplyRequestLineDto> Lines);
@@ -149,6 +151,11 @@ public sealed class RequestsController(
         await db.SaveChangesAsync(ct);
 
         await auditWriter.WriteAsync(req.OrganizationId, tenantContext.UserId, tenantContext.UserEmail, "SupplyRequest.Submitted", "SupplyRequest", req.Id.ToString(), $"Number={req.RequestNumber}", ct: ct);
+
+        await eventBus.PublishAsync(new SupplyRequestSubmittedEvent(
+            req.OrganizationId, req.Id, req.RequestNumber, req.RequestedBy,
+            req.RequestingUnitId, req.SupplyingUnitId, dto.Lines.Count, DateTime.UtcNow), ct);
+
         return CreatedAtAction(nameof(GetRequest), new { id = req.Id }, req);
     }
 
@@ -316,6 +323,11 @@ public sealed class RequestsController(
         }
 
         await auditWriter.WriteAsync(req.OrganizationId, tenantContext.UserId, tenantContext.UserEmail, $"SupplyRequest.{dto.Decision}", "SupplyRequest", req.Id.ToString(), $"Comment={dto.Comment}", ct: ct);
+
+        await eventBus.PublishAsync(new SupplyRequestDecidedEvent(
+            req.OrganizationId, req.Id, req.RequestNumber, req.RequestedBy,
+            tenantContext.UserId ?? 0, dto.Decision.ToString(), dto.Comment.Trim(), DateTime.UtcNow), ct);
+
         return Ok(req);
     }
 
@@ -445,6 +457,11 @@ public sealed class RequestsController(
         await db.SaveChangesAsync(ct);
 
         await auditWriter.WriteAsync(req.OrganizationId, tenantContext.UserId, tenantContext.UserEmail, "SupplyRequest.Dispatched", "SupplyRequest", req.Id.ToString(), $"Shipment={shipment.Id},Lines={dispatchable.Count}", ct: ct);
+
+        await eventBus.PublishAsync(new SupplyRequestDispatchedEvent(
+            req.OrganizationId, req.Id, req.RequestNumber, req.RequestedBy,
+            shipment.Id, dispatchable.Count, DateTime.UtcNow), ct);
+
         return Ok(new { Request = req, Shipment = shipment });
     }
 
@@ -540,6 +557,11 @@ public sealed class RequestsController(
         await db.SaveChangesAsync(ct);
 
         await auditWriter.WriteAsync(req.OrganizationId, tenantContext.UserId, tenantContext.UserEmail, "SupplyRequest.Received", "SupplyRequest", req.Id.ToString(), $"Shipment={shipment.Id}", ct: ct);
+
+        await eventBus.PublishAsync(new SupplyRequestReceivedEvent(
+            req.OrganizationId, req.Id, req.RequestNumber, req.RequestedBy,
+            shipment.Id, DateTime.UtcNow), ct);
+
         return Ok(new { Request = req, Shipment = shipment });
     }
 

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, QrCode, ScanLine, Tag, Trash2 } from 'lucide-react';
-import { apiRequest } from '@/shared/api/httpClient';
+import { Download, FileDown, IdCard, Plus, QrCode, ScanLine, Tag, Trash2 } from 'lucide-react';
+import { apiDownload, apiRequest } from '@/shared/api/httpClient';
 import { useAuth } from '@/shared/auth/AuthContext';
 import {
   Button,
@@ -215,6 +215,15 @@ export default function BarcodePage() {
     } catch {
       setLookupResult(null);
       setLookupError(strings.barcode.notFoundError);
+    }
+  }
+
+  async function downloadFile(path: string, filename: string) {
+    setActionError(null);
+    try {
+      await apiDownload(path, filename);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : strings.common.genericError);
     }
   }
 
@@ -447,6 +456,32 @@ export default function BarcodePage() {
                         label={mapLabel(enumLabels.symbology, b.symbology)}
                         tone={b.isActive ? 'emerald' : 'slate'}
                       />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<FileDown className="h-3.5 w-3.5" />}
+                        onClick={() => void downloadFile(`/api/v1/barcode/labels/pdf?ids=${b.id}`, `label-${b.code}.pdf`)}
+                      >
+                        Label PDF
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Download className="h-3.5 w-3.5" />}
+                        onClick={() => void downloadFile(`/api/v1/barcode/codes/${b.id}/image?format=svg`, `${b.code}.svg`)}
+                      >
+                        Image
+                      </Button>
+                      {b.targetType === 'User' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<IdCard className="h-3.5 w-3.5" />}
+                          onClick={() => void downloadFile(`/api/v1/barcode/users/${b.targetId}/card.pdf`, `staff-card-${b.targetId}.pdf`)}
+                        >
+                          ID card
+                        </Button>
+                      )}
                       {canGenerate && (
                         <>
                           <Button size="sm" variant="ghost" onClick={() => markPrinted.mutate(b)}>

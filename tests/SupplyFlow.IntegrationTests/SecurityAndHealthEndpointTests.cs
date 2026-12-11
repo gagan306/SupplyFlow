@@ -15,6 +15,8 @@ public sealed class SupplyFlowApiFactory : WebApplicationFactory<Program>
             cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["SUPPLYFLOW_SKIP_MIGRATE"] = "true",
+                ["BackgroundJobs:Enabled"] = "false",
+                ["Outbox:DispatcherEnabled"] = "false",
                 ["Jwt:SigningKey"] = "IntegrationTest_Signing_Key_At_Least_32_Chars_Long!"
             });
         });
@@ -60,6 +62,11 @@ public class SecurityAndHealthEndpointTests(SupplyFlowApiFactory factory) : ICla
     [InlineData("/api/v1/requests")]
     [InlineData("/api/v1/notifications")]
     [InlineData("/api/v1/audit/logs")]
+    [InlineData("/api/v1/reports/summary")]
+    [InlineData("/api/v1/reports/stock-by-branch")]
+    [InlineData("/api/v1/reports/overdue-loans")]
+    [InlineData("/api/v1/barcode/codes/1/image")]
+    [InlineData("/api/v1/notifications/conversations")]
     public async Task Protected_Endpoints_Reject_Unauthenticated_Requests(string path)
     {
         var resp = await _client.GetAsync(path);

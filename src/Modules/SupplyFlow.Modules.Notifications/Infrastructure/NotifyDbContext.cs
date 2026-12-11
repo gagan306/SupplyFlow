@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Notifications.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Notifications.Infrastructure;
 
 public sealed class NotifyDbContext(
     DbContextOptions<NotifyDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<NotifyDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<NotifyDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "notify";
     protected override string SchemaName => Schema;

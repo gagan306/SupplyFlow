@@ -34,6 +34,11 @@ supplyManagement/
       SupplyFlow.Modules.Notifications/           # schema: notify
       SupplyFlow.Modules.Audit/                   # schemas: audit, platform
     SupplyFlow.Api/                               # Thin host: JWT/Cookie auth, TenantContextMiddleware, Swagger, controllers, seeding
+      Hubs/                                       # SignalR NotificationsHub (live alerts + request chat)
+      Realtime/                                   # IRealtimeNotifier implementation + identity user directory
+      Messaging/                                  # Transactional outbox (store + background dispatcher)
+      Jobs/                                       # Hangfire recurring jobs (overdue loans, low stock)
+      Reporting/                                  # Excel (ClosedXML) and PDF (QuestPDF) report exporters
   frontend/
     src/
       shared/                                     # HttpClient, AuthContext, module manifest types, reusable UI primitives
@@ -42,7 +47,7 @@ supplyManagement/
         auth/ dashboard/ organization/ catalog/ barcode/ stock/ assets/ loans/ requests/ notifications/ audit/
   tests/
     SupplyFlow.UnitTests/                         # Clean-architecture dependency tests & RBAC invariant tests
-    SupplyFlow.IntegrationTests/                  # Health, module flags & unauthenticated 401 security tests
+    SupplyFlow.IntegrationTests/                  # API endpoint, barcode/PDF, report export, outbox & SQL Server (Testcontainers) tests
 ```
 
 ### Non-Negotiable Boundary Rules
@@ -57,6 +62,10 @@ supplyManagement/
 
 ### Prerequisites
 - [Docker & Docker Compose](https://docs.docker.com/compose/)
+
+> **VS Code Flatpak:** The integrated terminal may not find the host's `docker` command. Prefix Docker
+> commands with `flatpak-spawn --host`, for example:
+> `flatpak-spawn --host docker compose up --build -d`
 
 ### Run the Entire Stack (SQL Server + .NET 10 API + React Frontend)
 ```bash
@@ -74,9 +83,12 @@ docker compose logs -f api
 | Service | URL | Notes |
 |---|---|---|
 | **Web Application (UI)** | `http://localhost:3000` | Served via Nginx, proxies `/api/*` and `/health` to API |
-| **API Health Check** | `http://localhost:5008/health` | Returns `Healthy` |
+| **API Health Check** | `http://localhost:5008/health` | Returns `Healthy` (`/health/live` and `/health/ready` also mapped) |
 | **Swagger / OpenAPI** | `http://localhost:5008/swagger` | Available in `Development` mode |
+| **Hangfire Dashboard** | `http://localhost:5008/hangfire` | Auth-protected; Platform/Organization admins |
+| **SignalR Hub** | `http://localhost:5008/hubs/notifications` | Live alerts & request chat (cookie-authenticated) |
 | **SQL Server 2022** | `localhost,1433` | DB: `SupplyFlowDb`, User: `sa`, Password in `.env.example` |
+| **Redis (optional)** | `localhost:6379` | Dashboard cache + SignalR backplane |
 
 To stop containers:
 ```bash
@@ -100,6 +112,7 @@ docker compose down -v       # removes database volume for a clean reset
 ```bash
 docker compose up -d sqlserver
 ```
+If using the VS Code Flatpak terminal, run `flatpak-spawn --host docker compose up -d sqlserver`.
 
 ### Step 2: Configure Local API Settings
 ```bash
@@ -220,22 +233,28 @@ All schemas and tables defined in Section 5 of `Supply_Management_Plan.docx` are
 
 ---
 
-### What Is Left To Build In Detail (Next Chunks from `Supply_Management_Plan.docx`)
+### Latest Update — Plan Completion (Iterations 7–9)
 
-> **Note:** the latest update above already closes the CRUD/UI gaps listed for iterations 1–6 (user management, catalog, stock operations, assets/loans, request lifecycle, notification messaging). The table below keeps the full roadmap; items still open are mainly real-time SignalR chat, reports/jobs, Excel import/export, and production hardening.
+- **Event-driven notifications (Iteration 7):** nine integration events, request chat threads, in-app notifications, preferences with mute support, and a SignalR hub (`/hubs/notifications`).
+- **Audit, reports and jobs (Iteration 8):** automatic EF Core row-level audit interceptor, Excel import/export (items, opening stock), Excel/PDF operational reports, Hangfire nightly overdue-loan and low-stock jobs, reservations and maintenance APIs.
+- **Hardening (Iteration 9):** Redis cache and SignalR backplane (optional), rate limiting, OpenTelemetry, security headers, transactional outbox with dispatcher, and a Testcontainers SQL Server test.
+- **Barcode output (Iteration 2 completion):** QR/Code128 SVG and QR PNG rendering, image decoding, printable label-sheet PDFs and staff ID card PDFs.
 
-| Planned Iteration | Remaining Features & Implementation Details | Target Modules |
-|---|---|---|
-| **Iteration 1 (Finish)** | Full User Registration / User Management CRUD UI (`POST /api/v1/users`, assign/revoke `UserUnitRoles`, password reset, refresh token endpoint rotation UI), Organization editing & Location creation UI. | `Identity`, `Organization` |
-| **Iteration 2 (Catalog & Barcode)** | Full CRUD endpoints & forms for Categories, UoMs, Suppliers, Items, `ItemExternalCodes`; integrate `QRCoder` + `ZXing.Net` for real QR/Code128 PNG/SVG generation & image decode; `QuestPDF` printable label sheets (`LabelBatches`) and Staff QR ID cards. | `Catalog`, `Barcode` |
-| **Iteration 3 (Consumables Stock Engine)** | Single transactional `StockService` handling `Receive` (GoodsReceipt + lines), `Issue`, `Adjust`, and `TransferOut`/`TransferIn` with `RowVersion` optimistic concurrency retry/conflict handling and low-stock threshold alerts. | `Stock` |
-| **Iteration 4 (Assets & Loans Scan Workflows)** | Asset registration & status history endpoints; scan-to-checkout (`POST /api/v1/loans/checkout` scanning Staff QR + Asset Barcode -> creates `Loan` + sets `AssetStatus.CheckedOut`); scan-to-return (`POST /api/v1/loans/return` updating condition to `Available` or `Maintenance`); overdue loan query & enforcement of unique open-loan index. | `Assets`, `Loans` |
-| **Iteration 5 (Frontend Scanner & Polish)** | Browser/mobile camera barcode scanning (`html5-qrcode` or `@zxing/browser`) on Loans & Stock screens; printable PDF label preview page; optional `openapi-typescript` generated typed API client. | `frontend` (`barcode`, `loans`, `stock`) |
-| **Iteration 6 (Supply Requests Full Lifecycle)** | `Stateless` state-machine validation for all 10 request statuses; auto-escalation creating a child/linked request (`ParentRequestId`) to the grandparent unit; `Shipments` & `ShipmentLines` dispatch (deducts source `StockBalance` / moves `Asset` to `InTransit`); scan-verified `Receive` at destination branch closing the request. | `Requests`, `Stock`, `Assets` |
-| **Iteration 7 (Real-Time Notifications & Chat)** | Domain event handlers (`AssetCheckedOut`, `SupplyRequestSubmitted`, `RequestApproved`, `LoanOverdue`); `SignalR` hub for live bell badge updates & live request chat (`Conversations`, `Messages`); `NotificationPreferences` mute toggles; optional Browser Web Push. | `Notifications` |
-| **Iteration 8 (Audit Interceptor, Reports & Jobs)** | EF Core `SaveChangesInterceptor` to automatically capture `OldValues`/`NewValues` JSON diffs on entity changes; `Hangfire` recurring nightly jobs (overdue loans & low-stock alerts); `ClosedXML` Excel import/export for items & opening balances; `QuestPDF` operational reports; Reservations & Maintenance scheduling UI. | `Audit`, `Stock`, `Assets`, `Loans` |
-| **Iteration 9 (Production Hardening)** | Redis caching & SignalR backplane; ASP.NET Core rate limiting; API versioning; OpenTelemetry metrics/tracing; `OutboxMessages` background dispatcher; Testcontainers real SQL Server integration tests for concurrency & cross-tenant IDOR; OWASP Top 10 audit. | `Api`, `Audit`, `tests` |
-| **Iteration 10 (Advanced / Optional)** | Pick 1–2 as needed: (A) Split `Notifications` or `Requests` behind YARP gateway with RabbitMQ/MassTransit; (B) Offline PWA scan queue with conflict sync; (C) Keycloak/OIDC SSO + Kubernetes manifests. | Platform |
+### Plan Status (Iterations 0–10)
+
+Iterations 0–9 of `Supply_Management_Plan.docx` are implemented. Iteration 10 is the document's explicitly optional
+"pick one or two" phase; the system intentionally stays a modular monolith.
+
+| Area | Status |
+|---|---|
+| Iterations 0–6 (foundation, identity, organization, catalog, barcode, stock, assets, loans, requests, frontend) | Done |
+| Iteration 7 (event-driven in-app notifications, request chat threads, SignalR hub, preferences) | Done (frontend receives updates by polling because the SignalR browser client is not installed) |
+| Iteration 8 (automatic audit interceptor, Hangfire jobs, Excel import/export, PDF reports, reservations, maintenance logs) | Done |
+| Iteration 9 (Redis cache/backplane, rate limiting, health checks, OpenTelemetry, outbox dispatcher, Testcontainers test) | Done |
+| Iteration 10 (service split, SSO, offline mode, Kubernetes/cloud) | Not applied by design: optional in the plan, and cloud deployment plus mobile/offline integration are excluded |
+
+**Intentionally excluded:** Kubernetes/cloud deployment and mobile integration (PWA install, phone camera scanning, offline sync).
+The web app remains fully usable in a desktop or mobile browser; barcode input is manual/keyboard-wedge based.
 
 ---
 

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SupplyFlow.BuildingBlocks.Application.Context;
+using SupplyFlow.BuildingBlocks.Application.Events;
 using SupplyFlow.BuildingBlocks.Domain.Security;
 using SupplyFlow.BuildingBlocks.Infrastructure.Security;
 using SupplyFlow.Modules.Assets.Domain;
@@ -21,7 +22,8 @@ public sealed class LoansController(
     AssetDbContext assetDb,
     IdentityDbContext identityDb,
     ITenantContext tenantContext,
-    IAuditWriter auditWriter) : ControllerBase
+    IAuditWriter auditWriter,
+    IModuleEventBus eventBus) : ControllerBase
 {
     public sealed record CheckoutRequest(long AssetId, long? BorrowerUserId, DateTime? DueAt, string ConditionOut, string Note);
     public sealed record ReturnRequest(string ConditionIn, string Note);
@@ -150,6 +152,10 @@ public sealed class LoansController(
         await assetDb.SaveChangesAsync(ct);
 
         await auditWriter.WriteAsync(loan.OrganizationId, tenantContext.UserId, tenantContext.UserEmail, "Loan.CheckedOut", "Loan", loan.Id.ToString(), $"Asset={asset.AssetTag},Borrower={borrower.FullName}", ct: ct);
+
+        await eventBus.PublishAsync(new LoanCheckedOutEvent(
+            loan.OrganizationId, loan.Id, asset.Id, borrowerId, asset.AssetTag, loan.DueAt, DateTime.UtcNow), ct);
+
         return Ok(loan);
     }
 
@@ -205,6 +211,11 @@ public sealed class LoansController(
         }
 
         await auditWriter.WriteAsync(loan.OrganizationId, tenantContext.UserId, tenantContext.UserEmail, "Loan.Returned", "Loan", loan.Id.ToString(), $"ConditionIn={conditionIn}", ct: ct);
+
+        await eventBus.PublishAsync(new LoanReturnedEvent(
+            loan.OrganizationId, loan.Id, loan.AssetId, loan.BorrowerUserId,
+            asset?.AssetTag ?? $"Asset #{loan.AssetId}", conditionIn, DateTime.UtcNow), ct);
+
         return Ok(loan);
     }
 

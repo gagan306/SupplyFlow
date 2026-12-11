@@ -1,13 +1,15 @@
 import { Fragment, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
-import { apiRequest } from '@/shared/api/httpClient';
+import { FileDown, FileSpreadsheet, RefreshCw, Upload } from 'lucide-react';
+import { apiDownload, apiRequest, apiUpload } from '@/shared/api/httpClient';
+import { useAuth } from '@/shared/auth/AuthContext';
 import {
   Button,
   EmptyState,
   ErrorBanner,
   LoadingState,
   ModuleHeader,
+  Notice,
   Panel,
   SearchInput,
   SelectInput,
@@ -49,14 +51,41 @@ const subjectLabels: Record<string, string> = {
 
 export default function AuditPage() {
   const qc = useQueryClient();
+  const { hasPermission } = useAuth();
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState('50');
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
 
   const logsQuery = useQuery({
     queryKey: ['audit-logs', limit],
     queryFn: () => apiRequest<AuditRow[]>(`/api/v1/audit/logs?limit=${limit}`),
   });
+
+  async function downloadReport(path: string, filename: string) {
+    setReportError(null);
+    try {
+      await apiDownload(path, filename);
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : strings.common.genericError);
+    }
+  }
+
+  async function importFile(path: string, file: File) {
+    setReportError(null);
+    setReportNotice(null);
+    try {
+      const result = await apiUpload<{ imported: number; skipped?: number; errors: string[] }>(path, file);
+      setReportNotice(
+        `Imported ${result.imported} row(s)${result.skipped ? `, skipped ${result.skipped}` : ''}.` +
+          (result.errors.length ? ` First issue: ${result.errors[0]}` : '')
+      );
+      void qc.invalidateQueries();
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : strings.common.genericError);
+    }
+  }
 
   if (logsQuery.isLoading) return <LoadingState />;
   if (logsQuery.error) return <ErrorBanner message={strings.audit.loadError} />;
@@ -89,6 +118,74 @@ export default function AuditPage() {
           </Button>
         }
       />
+
+      {hasPermission('Audit.Read') && (
+        <Panel
+          title="Reports & exports"
+          subtitle="Download operational reports or import data from Excel."
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+              onClick={() => void downloadReport('/api/v1/reports/stock-by-branch?format=excel', 'stock-by-branch.xlsx')}>
+              Stock by branch
+            </Button>
+            <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+              onClick={() => void downloadReport('/api/v1/reports/overdue-loans?format=excel', 'overdue-loans.xlsx')}>
+              Overdue loans
+            </Button>
+            <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+              onClick={() => void downloadReport('/api/v1/reports/usage-by-department?format=excel', 'usage-by-department.xlsx')}>
+              Usage by department
+            </Button>
+            <Button size="sm" variant="ghost" icon={<FileDown className="h-3.5 w-3.5" />}
+              onClick={() => void downloadReport('/api/v1/reports/stock-by-branch?format=pdf', 'stock-by-branch.pdf')}>
+              Stock by branch (PDF)
+            </Button>
+            <Button size="sm" variant="ghost" icon={<FileDown className="h-3.5 w-3.5" />}
+              onClick={() => void downloadReport('/api/v1/reports/overdue-loans?format=pdf', 'overdue-loans.pdf')}>
+              Overdue loans (PDF)
+            </Button>
+            <Button size="sm" variant="ghost" icon={<FileDown className="h-3.5 w-3.5" />}
+              onClick={() => void downloadReport('/api/v1/reports/items/export?format=excel', 'items.xlsx')}>
+              Items template
+            </Button>
+          </div>
+
+          {(hasPermission('Catalog.Manage') || hasPermission('Stock.Write')) && (
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              {hasPermission('Catalog.Manage') && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-500 hover:text-teal-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  Import items (Excel)
+                  <input type="file" accept=".xlsx" className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile('/api/v1/reports/items/import', f); e.target.value = ''; }} />
+                </label>
+              )}
+              {hasPermission('Stock.Write') && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-teal-500 hover:text-teal-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  Import opening stock (Excel)
+                  <input type="file" accept=".xlsx" className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile('/api/v1/reports/opening-stock/import', f); e.target.value = ''; }} />
+                </label>
+              )}
+              {hasPermission('Stock.Read') && (
+                <Button size="sm" variant="ghost" icon={<FileDown className="h-3.5 w-3.5" />}
+                  onClick={() => void downloadReport('/api/v1/reports/opening-stock/export?format=excel', 'opening-stock.xlsx')}>
+                  Opening stock template
+                </Button>
+              )}
+            </div>
+          )}
+
+          {reportError && <div className="mt-3"><ErrorBanner message={reportError} /></div>}
+          {reportNotice && (
+            <div className="mt-3">
+              <Notice tone="success" onDismiss={() => setReportNotice(null)}>{reportNotice}</Notice>
+            </div>
+          )}
+        </Panel>
+      )}
 
       <Panel
         title={strings.audit.listTitle}

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Audit.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Audit.Infrastructure;
 
 public sealed class AuditDbContext(
     DbContextOptions<AuditDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<AuditDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<AuditDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "audit";
     public const string PlatformSchema = "platform";

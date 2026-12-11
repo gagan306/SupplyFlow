@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Stock.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Stock.Infrastructure;
 
 public sealed class StockDbContext(
     DbContextOptions<StockDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<StockDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<StockDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "stock";
     protected override string SchemaName => Schema;

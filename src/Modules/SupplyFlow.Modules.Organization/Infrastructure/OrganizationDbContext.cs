@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Organization.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Organization.Infrastructure;
 
 public sealed class OrganizationDbContext(
     DbContextOptions<OrganizationDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<OrganizationDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<OrganizationDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "org";
     protected override string SchemaName => Schema;

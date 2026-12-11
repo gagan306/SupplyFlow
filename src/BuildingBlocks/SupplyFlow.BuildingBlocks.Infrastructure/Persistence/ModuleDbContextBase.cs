@@ -1,5 +1,8 @@
 using System.Linq.Expressions;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Domain.Entities;
 
@@ -7,9 +10,21 @@ namespace SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 
 public abstract class ModuleDbContextBase<TContext>(
     DbContextOptions<TContext> options,
-    ITenantContext? tenantContext = null) : DbContext(options)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null) : DbContext(options)
     where TContext : DbContext
 {
+    private static readonly HashSet<string> ExcludedAuditEntities = new(StringComparer.Ordinal)
+    {
+        "AuditLog", "OutboxMessage", "RefreshToken"
+    };
+
+    private static readonly HashSet<string> SensitiveAuditProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PasswordHash", "SecurityStamp", "ConcurrencyStamp", "TokenHash", "RowVersion",
+        "NormalizedEmail", "NormalizedUserName"
+    };
+
     protected abstract string SchemaName { get; }
 
     public long? CurrentOrganizationId => tenantContext?.OrganizationId;
@@ -65,7 +80,7 @@ public abstract class ModuleDbContextBase<TContext>(
         configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
         var actor = string.IsNullOrWhiteSpace(tenantContext?.UserEmail) ? "system" : tenantContext!.UserEmail;
@@ -89,6 +104,84 @@ public abstract class ModuleDbContextBase<TContext>(
             }
         }
 
-        return base.SaveChangesAsync(cancellationToken);
+        var affected = await base.SaveChangesAsync(cancellationToken);
+        CollectAuditEntries();
+        return affected;
+    }
+
+    // Row-level audit trail. Captured after a successful save and persisted by the host.
+    private void CollectAuditEntries()
+    {
+        if (auditCollector is null)
+        {
+            return;
+        }
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            {
+                continue;
+            }
+
+            var entityType = entry.Metadata.ClrType.Name;
+            if (ExcludedAuditEntities.Contains(entityType))
+            {
+                continue;
+            }
+
+            var primaryKey = entry.Properties.FirstOrDefault(p => p.Metadata.IsPrimaryKey());
+            var entityId = (primaryKey?.CurrentValue ?? primaryKey?.OriginalValue)?.ToString() ?? "0";
+
+            long? organizationId = null;
+            var orgProperty = entry.Properties.FirstOrDefault(p => p.Metadata.Name == nameof(ITenantEntity.OrganizationId));
+            if (orgProperty?.CurrentValue is long orgId)
+            {
+                organizationId = orgId;
+            }
+
+            auditCollector.Add(new AuditEntry(
+                organizationId,
+                tenantContext?.UserId,
+                string.IsNullOrWhiteSpace(tenantContext?.UserEmail) ? "system" : tenantContext!.UserEmail,
+                $"{entityType}.{entry.State}",
+                entityType,
+                entityId,
+                entry.State == EntityState.Added ? null : Serialize(entry.Properties, original: true),
+                entry.State == EntityState.Deleted ? null : Serialize(entry.Properties, original: false),
+                null,
+                DateTime.UtcNow));
+        }
+    }
+
+    private static string? Serialize(IEnumerable<PropertyEntry> properties, bool original)
+    {
+        var values = new Dictionary<string, object?>();
+        foreach (var property in properties)
+        {
+            if (SensitiveAuditProperties.Contains(property.Metadata.Name))
+            {
+                continue;
+            }
+
+            var value = original ? property.OriginalValue : property.CurrentValue;
+            if (value is byte[])
+            {
+                continue;
+            }
+            values[property.Metadata.Name] = value is Enum enumValue ? enumValue.ToString() : value;
+            if (values.Count >= 30)
+            {
+                break;
+            }
+        }
+
+        if (values.Count == 0)
+        {
+            return null;
+        }
+
+        var json = JsonSerializer.Serialize(values);
+        return json.Length > 4000 ? json[..4000] : json;
     }
 }

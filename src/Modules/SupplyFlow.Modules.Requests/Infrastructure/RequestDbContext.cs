@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Requests.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Requests.Infrastructure;
 
 public sealed class RequestDbContext(
     DbContextOptions<RequestDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<RequestDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<RequestDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "request";
     protected override string SchemaName => Schema;

@@ -29,6 +29,8 @@ services:
     depends_on:
       sqlserver:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
       ASPNETCORE_URLS: "http://+:8080"
@@ -37,6 +39,8 @@ services:
       Jwt__Audience: "${JWT_AUDIENCE:-SupplyFlow.Client}"
       Jwt__SigningKey: "${JWT_SIGNING_KEY:-SupplyFlow_Dev_Only_Signing_Key_Change_In_Production_Min_32_Chars!}"
       SUPPLYFLOW_ALLOW_DEMO_SEED: "${SUPPLYFLOW_ALLOW_DEMO_SEED:-true}"
+      Redis__ConnectionString: "redis:6379"
+      BackgroundJobs__Storage: "SqlServer"
     ports:
       - "${API_PORT:-5008}:8080"
     healthcheck:
@@ -45,6 +49,17 @@ services:
       timeout: 5s
       retries: 10
       start_period: 15s
+
+  redis:
+    image: redis:7-alpine
+    container_name: supplyflow-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   frontend:
     build:

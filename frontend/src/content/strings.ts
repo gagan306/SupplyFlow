@@ -231,7 +231,7 @@ export const strings = {
     signInButton: 'Sign in',
     signingInButton: 'Signing in...',
     signInFailed: 'Your email or password did not match. Check both and try again.',
-    devQuickLoginTitle: 'Quick sign-in for testing',
+    devQuickLoginTitle: 'Quick fill for testing',
     devPasswordNote: 'Test password: SupplyFlow!2026',
     devAccountLabels: {
       PlatformAdmin: { title: 'System setup', hint: 'Add organizations' },

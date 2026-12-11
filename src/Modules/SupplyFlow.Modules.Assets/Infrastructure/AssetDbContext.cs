@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using SupplyFlow.BuildingBlocks.Application.Auditing;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Infrastructure.Persistence;
 using SupplyFlow.Modules.Assets.Domain;
@@ -8,8 +9,9 @@ namespace SupplyFlow.Modules.Assets.Infrastructure;
 
 public sealed class AssetDbContext(
     DbContextOptions<AssetDbContext> options,
-    ITenantContext? tenantContext = null)
-    : ModuleDbContextBase<AssetDbContext>(options, tenantContext)
+    ITenantContext? tenantContext = null,
+    IAuditCollector? auditCollector = null)
+    : ModuleDbContextBase<AssetDbContext>(options, tenantContext, auditCollector)
 {
     public const string Schema = "asset";
     protected override string SchemaName => Schema;

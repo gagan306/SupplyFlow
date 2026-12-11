@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using SupplyFlow.BuildingBlocks.Application.Context;
 using SupplyFlow.BuildingBlocks.Application.Contracts;
@@ -38,7 +39,8 @@ public sealed class DashboardController(
     LoanDbContext loanDb,
     RequestDbContext requestDb,
     NotifyDbContext notifyDb,
-    AuditDbContext auditDb) : ControllerBase
+    AuditDbContext auditDb,
+    IDistributedCache cache) : ControllerBase
 {
     public sealed record DashboardActionItem(
         string Id,
@@ -68,6 +70,24 @@ public sealed class DashboardController(
     [HttpGet("summary")]
     public async Task<ActionResult<RoleDashboardDto>> GetSummary(CancellationToken ct)
     {
+        // Read-heavy aggregate cached for a short time in Redis (or memory when Redis
+        // is not configured). Caching must never break the dashboard.
+        var cacheKey = $"dashboard:v1:{tenantContext.OrganizationId}:{tenantContext.UserId}:{tenantContext.ActiveOrgUnitId}";
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        try
+        {
+            var cached = await cache.GetStringAsync(cacheKey, ct);
+            if (!string.IsNullOrWhiteSpace(cached))
+            {
+                var cachedDto = System.Text.Json.JsonSerializer.Deserialize<RoleDashboardDto>(cached, jsonOptions);
+                if (cachedDto is not null) return Ok(cachedDto);
+            }
+        }
+        catch (Exception)
+        {
+            // Cache unavailable: fall through to the live query.
+        }
+
         var flags = moduleOptions.Value;
         var enabledMap = ModuleIds.All.ToDictionary(m => m, m => flags.IsEnabled(m));
 
@@ -119,7 +139,7 @@ public sealed class DashboardController(
 
         var queue = await BuildRoleActionQueueAsync(enabledMap, allowedLocationIds, ct);
 
-        return Ok(new RoleDashboardDto(
+        var dto = new RoleDashboardDto(
             tenantContext.ActiveRole ?? RoleNames.Staff,
             tenantContext.OrganizationId,
             tenantContext.ActiveOrgUnitPath,
@@ -134,7 +154,21 @@ public sealed class DashboardController(
             notifyOverview,
             auditOverview,
             queue,
-            DateTime.UtcNow));
+            DateTime.UtcNow);
+
+        try
+        {
+            await cache.SetStringAsync(cacheKey,
+                System.Text.Json.JsonSerializer.Serialize(dto, jsonOptions),
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30) },
+                ct);
+        }
+        catch (Exception)
+        {
+            // Cache unavailable: the response is already correct.
+        }
+
+        return Ok(dto);
     }
 
     private async Task<IReadOnlyList<DashboardActionItem>> BuildRoleActionQueueAsync(
